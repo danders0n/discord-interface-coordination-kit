@@ -364,6 +364,12 @@ def _corrected(x: _Line) -> list[str]:
               status=render.status_name(x["status"], x.language))]
 
 
+def _attendance_removed(x: _Line) -> list[str]:
+    who = [*(x.who(p) for p in x["persons"]), *(render.plain(name) for name in x["players"])]  # (a player: by in-game name)
+    return [t("{by} removed from the attendance of {operation}: {members}.", x.language, by=x.by, operation=x.operation,
+              members=", ".join(who) or "—")]
+
+
 def _confirmed(x: _Line) -> list[str]:
     return [t(("{operation}: {count} player still to confirm after {days} days now counts as attended.",
                "{operation}: {count} players still to confirm after {days} days now count as attended."), x.language,
@@ -405,7 +411,8 @@ WORDINGS: dict[str, Callable[[_Line], list[str]]] = {
     "signup.answered": _answered, "signup.placed": _placed, "signup.freed": _freed, "offer.made": _offer_made,
     "offer.declined": _offer_declined, "offer.expired": _offer_expired, "slot.locked": _locked,
     "slot.assigned": _assigned, "slot.removed": _removed,
-    "attendance.corrected": _corrected, "attendance.confirmed": _confirmed, "attendance.rated": _rated,
+    "attendance.corrected": _corrected, "attendance.removed": _attendance_removed,
+    "attendance.confirmed": _confirmed, "attendance.rated": _rated,
     "link.removed": _link_removed, "account.renamed": _renamed,
 }
 

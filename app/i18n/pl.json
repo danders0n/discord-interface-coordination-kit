@@ -513,6 +513,10 @@
   },
   "Give 1 to 5 stars.": "Podaj od 1 do 5 gwiazdek.",
   "Pick the status first.": "Najpierw wybierz status.",
+  "Remove from the report": "Usuń z raportu",
+  "Remove from the attendance report for good, with their ratings: {members}?": "Usunąć na stałe z raportu obecności, razem z ocenami: {members}?",
+  "Remove": "Usuń",
+  "Removed from the attendance report.": "Usunięto z raportu obecności.",
   "{average} ★ ({count} rating)": {
     "one": "{average} ★ ({count} ocena)",
     "few": "{average} ★ ({count} oceny)",
@@ -602,6 +606,7 @@
   "{by} took {member} out of {slot} in {operation}.": "{by} usuwa {member} z {slot} w {operation}.",
   "Places freed in {operation} (left the server or may no longer sign up): {members}": "Zwolnione miejsca w {operation} (opuścili serwer albo nie mogą się już zapisywać): {members}",
   "{by} corrected the attendance of {operation}: {members} → {status}.": "{by} poprawia obecność w {operation}: {members} → {status}.",
+  "{by} removed from the attendance of {operation}: {members}.": "{by} usuwa z obecności w {operation}: {members}.",
   "{operation}: {count} player still to confirm after {days} days now counts as attended.": {
     "one": "{operation}: {count} gracz, wciąż do potwierdzenia po {days} dniach, liczy się jako obecny.",
     "few": "{operation}: {count} gracze, wciąż do potwierdzenia po {days} dniach, liczą się jako obecni.",

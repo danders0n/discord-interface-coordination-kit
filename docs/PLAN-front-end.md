@@ -739,6 +739,17 @@ Asked by the owner, with the supervisor's matching change (its `docs/PLAN-operat
 - The fake supervisor drops `hold`. Tests: `tests/test_organise.py` (the panel's sections, the old *hold* button,
   the server field).
 
+### Operation tweaks V
+
+Asked by the owner (grilled 2026-12-03); the decisions and steps are in the supervisor's
+`docs/PLAN-operation-tweaks.md`. Built here so far:
+
+- **Step 1, remove from the attendance (2026-12-03):** *Remove from the report* is the last choice of *Edit
+  attendance*'s status list. After the members are picked it asks (`ConfirmRemove`), then `remove_attendance`
+  (`POST /api/operations/{id}/attendance/remove` with `person_ids`, act-as, queueable): the lines and the ratings are
+  deleted for good. An unknown player has no member to pick: those lines are removed in the app. The staff log words
+  `attendance.removed` (`persons`, and `players` by in-game name).
+
 ### Next
 
 The rest of phase 6, which needs the owner: the test instance against a scratch supervisor (its own checkout and data

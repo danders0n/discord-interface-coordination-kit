@@ -39,7 +39,7 @@ log = logging.getLogger(__name__)
 # The writes worth sending late (docs/PLAN-remote-update.md, *Queued actions*): each takes the member's id first.
 QUEUEABLE = frozenset({
     "answer", "leave", "take_slot", "accept_offer", "decline_offer",  # sign-up
-    "rate", "correct_attendance", "approve_request", "reject_request",
+    "rate", "correct_attendance", "remove_attendance", "approve_request", "reject_request",
     "update_operation", "set_opord", "set_organisers", "set_orbat",  # organisers (with If-Match)
     "operation_step", "cancel_operation", "end_operation",
 })

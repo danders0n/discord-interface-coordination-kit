@@ -1763,6 +1763,22 @@ def make_app(state: State | None = None) -> web.Application:
         state._touch(op, _actor(request), ["attendance"], "attendance_corrected", revision=False)
         return _reply(op, request)
 
+    async def remove_attendance(request: web.Request) -> web.Response:
+        op = _organised(request)
+        if isinstance(op, web.Response):
+            return op
+        if op["attendance_state"] not in ("reported", "unavailable"):
+            return _refuse("no_report", f"OP-{op['id']} has no attendance report yet")
+        body = await request.json()
+        lines, persons = set(body.get("entry_ids") or []), set(body.get("person_ids") or [])
+        gone = [e for e in op["entries"] if e["id"] in lines or e["person_id"] in persons]
+        if gone:
+            people = {e["person_id"] for e in gone}
+            op["entries"] = [e for e in op["entries"] if e not in gone]
+            op["ratings"] = [r for r in op["ratings"] if r["person_id"] not in people]
+            state._touch(op, _actor(request), ["attendance"], "attendance_removed", revision=False)
+        return _reply(op, request)
+
     async def rate(request: web.Request) -> web.Response:
         op = _get(request)
         if isinstance(op, web.Response):
@@ -1970,6 +1986,7 @@ def make_app(state: State | None = None) -> web.Application:
     add.add_post("/api/operations/{op_id:\\d+}/end", end_operation)
     add.add_post("/api/operations/{op_id:\\d+}/server", operation_server)
     add.add_put("/api/operations/{op_id:\\d+}/attendance", correct_attendance)
+    add.add_post("/api/operations/{op_id:\\d+}/attendance/remove", remove_attendance)
     add.add_put("/api/operations/{op_id:\\d+}/rating", rate)
     add.add_get("/api/operations/reports/member/{who}", report_member)
     add.add_get("/api/operations/reports/maker/{who}", report_maker)

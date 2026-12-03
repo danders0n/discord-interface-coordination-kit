@@ -78,6 +78,13 @@ def test_the_operations_server_by_hand():
         "The server of **Zeus night** (<#55>) did not start for <@11>: No profile is assigned"
 
 
+def test_lines_removed_from_the_attendance():
+    assert line("attendance.removed", by=MM, persons=[ANNA], players=["*Who*"]) == \
+        "@mm removed from the attendance of **Zeus night** (<#55>): <@11>, \\*Who\\*."
+    assert line("attendance.removed", "pl", by=ANNA, persons=[], players=["Duch"]) == \
+        "<@11> usuwa z obecności w **Zeus night** (<#55>): Duch."
+
+
 def test_what_isnt_known_is_the_supervisors_text():
     assert describe({"event": "operation.teleported", "text": "OP-7 Zeus night: *beamed* up"}, "pl") == \
         "OP-7 Zeus night: \\*beamed\\* up"
@@ -95,5 +102,5 @@ def test_every_event_of_the_supervisor_is_worded():
         "operation.profile_built", "operation.signup_opened", "operation.signup_closed",
         "operation.requirements_missed", "operation.server", "operation.server_failed", "orbat.set", "orbat.cleared",
         "slot.took", "slot.left", "signup.answered", "offer.made", "offer.declined", "offer.expired", "slot.locked",
-        "slot.assigned", "slot.removed", "signup.placed", "signup.freed", "attendance.corrected",
+        "slot.assigned", "slot.removed", "signup.placed", "signup.freed", "attendance.corrected", "attendance.removed",
         "attendance.confirmed", "attendance.rated", "link.removed", "account.renamed"}

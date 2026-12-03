@@ -1,6 +1,184 @@
 {
   "components": {
     "schemas": {
+      "Action": {
+        "description": "One entry of ``actions`` in a typed answer (the web console's types come from it).",
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "force": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Force"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Params"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "title": "Action",
+        "type": "object"
+      },
+      "ApprovalRequest": {
+        "properties": {
+          "blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why approving would be refused now (a clash)",
+            "title": "Blocked"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "description": "publish | hold | times",
+            "title": "Kind",
+            "type": "string"
+          },
+          "may_decide": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "May Decide"
+          },
+          "operation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestOperation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposed": {
+            "additionalProperties": true,
+            "description": "times: the proposed assembly_at, start_at, duration_minutes",
+            "title": "Proposed",
+            "type": "object"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "requested_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested At"
+          },
+          "requested_by": {
+            "title": "Requested By",
+            "type": "string"
+          },
+          "state": {
+            "description": "pending | approved | rejected | withdrawn",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "requested_by",
+          "requested_at",
+          "proposed",
+          "decided_by",
+          "decided_at",
+          "reason",
+          "blocked"
+        ],
+        "title": "ApprovalRequest",
+        "type": "object"
+      },
       "AssignIn": {
         "properties": {
           "person_id": {
@@ -12,6 +190,297 @@
           "person_id"
         ],
         "title": "AssignIn",
+        "type": "object"
+      },
+      "AttendanceBoard": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceLine"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From"
+          },
+          "guests": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guests"
+          },
+          "min_minutes": {
+            "title": "Min Minutes",
+            "type": "integer"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "reported_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reported At"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "waiting | reported | none | unavailable",
+            "title": "State"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To"
+          },
+          "trigger": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "finished | window | manual | fallback | guest",
+            "title": "Trigger"
+          }
+        },
+        "required": [
+          "state",
+          "trigger",
+          "to",
+          "read_at",
+          "reported_at",
+          "guests",
+          "counts",
+          "entries",
+          "min_minutes"
+        ],
+        "title": "AttendanceBoard",
+        "type": "object"
+      },
+      "AttendanceLine": {
+        "properties": {
+          "corrected_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corrected At"
+          },
+          "corrected_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corrected By"
+          },
+          "holder": {
+            "description": "Held a slot",
+            "title": "Holder",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "minutes": {
+            "description": "Time in the mission",
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name in game",
+            "title": "Name"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "probable_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probable Name"
+          },
+          "probable_steam_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probable Steam Id"
+          },
+          "status": {
+            "description": "attended | walk_in | no_show | excused | not_linked | to_confirm",
+            "title": "Status",
+            "type": "string"
+          },
+          "steam_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only with Player identities",
+            "title": "Steam Id"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "person",
+          "holder",
+          "name",
+          "minutes",
+          "steam_id",
+          "probable_name",
+          "probable_steam_id",
+          "corrected_by",
+          "corrected_at"
+        ],
+        "title": "AttendanceLine",
+        "type": "object"
+      },
+      "AttendanceRow": {
+        "properties": {
+          "attended": {
+            "title": "Attended",
+            "type": "integer"
+          },
+          "excused": {
+            "title": "Excused",
+            "type": "integer"
+          },
+          "no_show": {
+            "title": "No Show",
+            "type": "integer"
+          },
+          "person": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "attended / (attended + no-show)",
+            "title": "Rate"
+          }
+        },
+        "required": [
+          "person",
+          "attended",
+          "no_show",
+          "excused",
+          "rate"
+        ],
+        "title": "AttendanceRow",
+        "type": "object"
+      },
+      "AttendanceTotals": {
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "rows"
+        ],
+        "title": "AttendanceTotals",
         "type": "object"
       },
       "Body_upload_image_api_operations__op_id__images__slot__put": {
@@ -70,6 +539,36 @@
         "title": "CancelIn",
         "type": "object"
       },
+      "Climate": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role Id"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role_id"
+        ],
+        "title": "Climate",
+        "type": "object"
+      },
       "CopyIn": {
         "properties": {
           "assembly_at": {
@@ -85,6 +584,43 @@
             "description": "default: a week after the copied one",
             "title": "Assembly At"
           },
+          "base_profile_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "another base profile (Publish operations); null: the default",
+            "title": "Base Profile Id"
+          },
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "maximum": 1440.0,
+                "minimum": 15.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
+          "server_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "another event server (Publish operations); null: the kind's default",
+            "title": "Server Id"
+          },
           "start_at": {
             "anyOf": [
               {
@@ -96,6 +632,28 @@
               }
             ],
             "title": "Start At"
+          },
+          "take": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "orbat",
+                    "modset",
+                    "mission",
+                    "opord",
+                    "organisers"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "what to take beside the details (opord: its images too); left out: everything",
+            "title": "Take"
           },
           "title": {
             "anyOf": [
@@ -240,6 +798,235 @@
         "title": "EraseBody",
         "type": "object"
       },
+      "Erased": {
+        "properties": {
+          "account_deleted": {
+            "title": "Account Deleted",
+            "type": "boolean"
+          },
+          "former": {
+            "description": "What the member is called now: former:<n>",
+            "title": "Former",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "operations": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Operations",
+            "type": "array"
+          },
+          "player": {
+            "title": "Player",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "former",
+          "number",
+          "account_deleted",
+          "player",
+          "operations"
+        ],
+        "title": "Erased",
+        "type": "object"
+      },
+      "EventProfile": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "hostname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hostname"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "keep": {
+            "title": "Keep",
+            "type": "boolean"
+          },
+          "max_players": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Players"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "building | built | failed; null: none yet",
+            "title": "State"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "state",
+          "job_id",
+          "error",
+          "keep",
+          "hostname",
+          "max_players"
+        ],
+        "title": "EventProfile",
+        "type": "object"
+      },
+      "Group": {
+        "description": "Another group: a guest operation's host, a hosted operation's guest.",
+        "properties": {
+          "acre": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acre"
+          },
+          "acronym": {
+            "title": "Acronym",
+            "type": "string"
+          },
+          "contact": {
+            "title": "Contact",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "logo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GroupLogo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "member_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Count"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "representatives": {
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "title": "Representatives",
+            "type": "array"
+          },
+          "tfar": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tfar"
+          }
+        },
+        "required": [
+          "id",
+          "acronym",
+          "name",
+          "logo",
+          "notes",
+          "member_count",
+          "tfar",
+          "acre",
+          "language",
+          "contact",
+          "representatives"
+        ],
+        "title": "Group",
+        "type": "object"
+      },
       "GroupIn": {
         "properties": {
           "acronym": {
@@ -260,6 +1047,32 @@
           "name"
         ],
         "title": "GroupIn",
+        "type": "object"
+      },
+      "GroupLogo": {
+        "properties": {
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "url": {
+            "description": "Relative to the supervisor's root; changes with the logo",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "file"
+        ],
+        "title": "GroupLogo",
         "type": "object"
       },
       "GroupPatch": {
@@ -384,6 +1197,29 @@
         "title": "GroupPatch",
         "type": "object"
       },
+      "GroupRef": {
+        "properties": {
+          "acronym": {
+            "title": "Acronym",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "acronym",
+          "name"
+        ],
+        "title": "GroupRef",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -468,6 +1304,87 @@
         "title": "HeartbeatIn",
         "type": "object"
       },
+      "Kind": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "Kind",
+        "type": "object"
+      },
+      "ListEntry": {
+        "description": "A member on one of the lists (maybe, can't, reserve, coming).",
+        "properties": {
+          "assigned": {
+            "description": "Put there by an organiser",
+            "title": "Assigned",
+            "type": "boolean"
+          },
+          "discord_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for the bot and Manage members",
+            "title": "Discord Id"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "missing_dlc": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Dlc",
+            "type": "array"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their specialist role (zeus / training)",
+            "title": "Role"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "display_name",
+          "assigned",
+          "role",
+          "missing_dlc"
+        ],
+        "title": "ListEntry",
+        "type": "object"
+      },
       "LockIn": {
         "properties": {
           "locked": {
@@ -479,6 +1396,336 @@
           "locked"
         ],
         "title": "LockIn",
+        "type": "object"
+      },
+      "LoginLinkState": {
+        "description": "The account's latest login link.",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "discord (the bot's DM) | shown (given to staff)",
+            "title": "Delivery"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "notice_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice Id"
+          },
+          "state": {
+            "description": "open | used | expired | replaced",
+            "title": "State",
+            "type": "string"
+          },
+          "used_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used At"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "created_by",
+          "expires_at",
+          "used_at",
+          "state",
+          "delivery",
+          "notice_id"
+        ],
+        "title": "LoginLinkState",
+        "type": "object"
+      },
+      "Member": {
+        "description": "A person of the roster (``roster.person_dict``) with the ``actions`` the caller may take.",
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemberAccount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actions": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Action"
+            },
+            "description": "login_link, edit, preview, erase (app/api/actions.py)",
+            "title": "Actions",
+            "type": "object"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "discord_id": {
+            "title": "Discord Id",
+            "type": "string"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "erased": {
+            "title": "Erased",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "left_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left At"
+          },
+          "nick_override": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nick Override"
+          },
+          "permissions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the Discord roles grant (with what those imply)",
+            "title": "Permissions"
+          },
+          "roles": {
+            "description": "Discord role ids",
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "steam_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "unconfirmed | confirmed; null without a link",
+            "title": "Steam State"
+          },
+          "steam_uid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steam Uid"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "discord_id",
+          "username",
+          "display_name",
+          "roles",
+          "created_at",
+          "updated_at",
+          "left_at",
+          "permissions",
+          "account",
+          "steam_uid",
+          "steam_state",
+          "nick_override",
+          "erased",
+          "actions"
+        ],
+        "title": "Member",
+        "type": "object"
+      },
+      "MemberAccount": {
+        "properties": {
+          "admin": {
+            "title": "Admin",
+            "type": "boolean"
+          },
+          "disabled_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "roster: no role gives a permission, or the member left; migration",
+            "title": "Disabled Reason"
+          },
+          "has_logged_in": {
+            "title": "Has Logged In",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "login_link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LoginLinkState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "admin",
+          "is_active",
+          "disabled_reason",
+          "has_logged_in",
+          "login_link"
+        ],
+        "title": "MemberAccount",
+        "type": "object"
+      },
+      "MemberList": {
+        "properties": {
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "members"
+        ],
+        "title": "MemberList",
         "type": "object"
       },
       "MemberPush": {
@@ -518,6 +1765,257 @@
         "title": "MemberPush",
         "type": "object"
       },
+      "MyMember": {
+        "description": "The caller's Discord member and Steam link (documented for the console's types; sent as built).",
+        "properties": {
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By"
+          },
+          "discord_id": {
+            "title": "Discord Id",
+            "type": "string"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "nick": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The squad.xml nick",
+            "title": "Nick"
+          },
+          "nick_override": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nick Override"
+          },
+          "person_id": {
+            "title": "Person Id",
+            "type": "integer"
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          },
+          "remark_only": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark Only"
+          },
+          "set_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set At"
+          },
+          "set_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set By"
+          },
+          "squadxml_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Squadxml Url"
+          },
+          "steam_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "unconfirmed | confirmed; null without a link",
+            "title": "Steam State"
+          },
+          "steam_uid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steam Uid"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "discord_id",
+          "username",
+          "display_name",
+          "steam_uid",
+          "steam_state",
+          "set_at",
+          "set_by",
+          "confirmed_at",
+          "confirmed_by",
+          "nick",
+          "nick_override",
+          "remark",
+          "remark_only",
+          "squadxml_url"
+        ],
+        "title": "MyMember",
+        "type": "object"
+      },
+      "MyPart": {
+        "description": "The caller's part in the operation: what they may do now (`actions`, the list the bot reads) and why the others\nare refused (`refused`), their place, offers, attendance and rating.",
+        "properties": {
+          "actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "attendance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attendance"
+          },
+          "offers": {
+            "default": [],
+            "description": "Open offers of a slot to the caller",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Offers",
+            "type": "array"
+          },
+          "organiser": {
+            "title": "Organiser",
+            "type": "boolean"
+          },
+          "person_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person Id"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Rating"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "refused": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Action"
+            },
+            "title": "Refused",
+            "type": "object"
+          }
+        },
+        "required": [
+          "organiser",
+          "actions",
+          "refused"
+        ],
+        "title": "MyPart",
+        "type": "object"
+      },
       "NoticeDone": {
         "properties": {
           "reason": {
@@ -546,6 +2044,662 @@
           "state"
         ],
         "title": "NoticeDone",
+        "type": "object"
+      },
+      "Offer": {
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
+          },
+          "delivered_via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered Via"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: offered to the whole reserve list"
+          },
+          "slot_id": {
+            "title": "Slot Id",
+            "type": "integer"
+          },
+          "to_all": {
+            "title": "To All",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "slot_id",
+          "person",
+          "to_all",
+          "created_at",
+          "delivered_at",
+          "delivered_via",
+          "expires_at"
+        ],
+        "title": "Offer",
+        "type": "object"
+      },
+      "Operation": {
+        "description": "A whole operation (`GET /api/operations/{id}` and the answers of the calls that change one): the OPORD's text,\nthe ORBAT with its holders, the lists, the open offers, the requests and, once it ended, the attendance and the\nrating.",
+        "properties": {
+          "assembly_at": {
+            "title": "Assembly At",
+            "type": "string"
+          },
+          "attendance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceBoard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "author_name": {
+            "title": "Author Name",
+            "type": "string"
+          },
+          "auto_cancel": {
+            "title": "Auto Cancel",
+            "type": "boolean"
+          },
+          "base_profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "base_profile_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Profile Id"
+          },
+          "cancel_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Reason"
+          },
+          "change_seq": {
+            "title": "Change Seq",
+            "type": "integer"
+          },
+          "changed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed At"
+          },
+          "changed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed By"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "channel_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Name"
+          },
+          "climate": {
+            "description": "The played preset",
+            "title": "Climate",
+            "type": "string"
+          },
+          "climate_role_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Climate Role Id"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "discord": {
+            "additionalProperties": true,
+            "title": "Discord",
+            "type": "object"
+          },
+          "dont_end_automatically": {
+            "title": "Dont End Automatically",
+            "type": "boolean"
+          },
+          "duration_minutes": {
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "ends_at": {
+            "title": "Ends At",
+            "type": "string"
+          },
+          "files": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "description": "Uploaded files by slot (preset, map, banner): their name, `url` (relative to the supervisor's root), `staged`",
+            "title": "Files",
+            "type": "object"
+          },
+          "frozen": {
+            "description": "Its window is live: times can't move, some parts need Manage operations",
+            "title": "Frozen",
+            "type": "boolean"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupRef"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "host_group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GroupRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hostname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hostname"
+          },
+          "how_to_join": {
+            "title": "How To Join",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "kind_name": {
+            "title": "Kind Name",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "max_players": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Players"
+          },
+          "min_players": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Players"
+          },
+          "mission": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mission"
+          },
+          "my": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MyPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "offers": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Offer"
+            },
+            "title": "Offers",
+            "type": "array"
+          },
+          "opord": {
+            "additionalProperties": true,
+            "description": "Paragraph -> written (bool) in lists, its text in a full answer",
+            "title": "Opord",
+            "type": "object"
+          },
+          "orbat": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Squad"
+            },
+            "title": "Orbat",
+            "type": "array"
+          },
+          "organisers": {
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "title": "Organisers",
+            "type": "array"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/EventProfile"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "PATCH: new times became a request for a moderator (its id)",
+            "title": "Proposal"
+          },
+          "public": {
+            "title": "Public",
+            "type": "boolean"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RatingBoard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "released": {
+            "description": "False: its files wait in staging until a publisher publishes it",
+            "title": "Released",
+            "type": "boolean"
+          },
+          "requests": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ApprovalRequest"
+            },
+            "title": "Requests",
+            "type": "array"
+          },
+          "revision": {
+            "description": "Organiser edits; send it as If-Match",
+            "title": "Revision",
+            "type": "integer"
+          },
+          "server": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServerRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: another group's server (a guest operation)"
+          },
+          "signup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignupState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "signup_closes_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signup Closes At"
+          },
+          "signup_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signup Limit"
+          },
+          "signup_opens_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signup Opens At"
+          },
+          "signups": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/ListEntry"
+              },
+              "type": "array"
+            },
+            "default": {},
+            "description": "maybe | cant | reserve | coming",
+            "title": "Signups",
+            "type": "object"
+          },
+          "slots": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Slots"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "specialist_roles": {
+            "items": {},
+            "title": "Specialist Roles",
+            "type": "array"
+          },
+          "start_at": {
+            "title": "Start At",
+            "type": "string"
+          },
+          "status": {
+            "description": "draft | pending | published | ended | cancelled",
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "verify_signatures": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verify Signatures"
+          },
+          "warnings": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "window": {
+            "$ref": "#/components/schemas/Window"
+          },
+          "zeus_map": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zeus Map"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "kind",
+          "kind_name",
+          "title",
+          "status",
+          "climate",
+          "climate_role_id",
+          "host_group",
+          "groups",
+          "created_by",
+          "author",
+          "author_name",
+          "organisers",
+          "assembly_at",
+          "start_at",
+          "duration_minutes",
+          "ends_at",
+          "signup_opens_at",
+          "signup_limit",
+          "signup_closes_at",
+          "min_players",
+          "auto_cancel",
+          "specialist_roles",
+          "how_to_join",
+          "dont_end_automatically",
+          "public",
+          "server",
+          "base_profile",
+          "base_profile_id",
+          "link",
+          "zeus_map",
+          "files",
+          "mission",
+          "warnings",
+          "released",
+          "hostname",
+          "max_players",
+          "verify_signatures",
+          "profile",
+          "window",
+          "frozen",
+          "channel_name",
+          "discord",
+          "cancel_reason",
+          "revision",
+          "change_seq",
+          "changed_by",
+          "changed_fields",
+          "changed_at",
+          "created_at",
+          "published_at",
+          "ended_at",
+          "opord"
+        ],
+        "title": "Operation",
         "type": "object"
       },
       "OperationIn": {
@@ -1155,6 +3309,677 @@
         "title": "OperationPatch",
         "type": "object"
       },
+      "OperationSummary": {
+        "description": "An operation as the lists show it (`GET /api/operations`): the OPORD only says which paragraphs are written.",
+        "properties": {
+          "assembly_at": {
+            "title": "Assembly At",
+            "type": "string"
+          },
+          "attendance": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attendance"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "author_name": {
+            "title": "Author Name",
+            "type": "string"
+          },
+          "auto_cancel": {
+            "title": "Auto Cancel",
+            "type": "boolean"
+          },
+          "base_profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "base_profile_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Profile Id"
+          },
+          "cancel_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Reason"
+          },
+          "change_seq": {
+            "title": "Change Seq",
+            "type": "integer"
+          },
+          "changed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed At"
+          },
+          "changed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed By"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "channel_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Name"
+          },
+          "climate": {
+            "description": "The played preset",
+            "title": "Climate",
+            "type": "string"
+          },
+          "climate_role_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Climate Role Id"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "discord": {
+            "additionalProperties": true,
+            "title": "Discord",
+            "type": "object"
+          },
+          "dont_end_automatically": {
+            "title": "Dont End Automatically",
+            "type": "boolean"
+          },
+          "duration_minutes": {
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "ends_at": {
+            "title": "Ends At",
+            "type": "string"
+          },
+          "files": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "description": "Uploaded files by slot (preset, map, banner): their name, `url` (relative to the supervisor's root), `staged`",
+            "title": "Files",
+            "type": "object"
+          },
+          "frozen": {
+            "description": "Its window is live: times can't move, some parts need Manage operations",
+            "title": "Frozen",
+            "type": "boolean"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupRef"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "host_group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GroupRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hostname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hostname"
+          },
+          "how_to_join": {
+            "title": "How To Join",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "kind_name": {
+            "title": "Kind Name",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "max_players": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Players"
+          },
+          "min_players": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Players"
+          },
+          "mission": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mission"
+          },
+          "my": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MyPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "opord": {
+            "additionalProperties": true,
+            "description": "Paragraph -> written (bool) in lists, its text in a full answer",
+            "title": "Opord",
+            "type": "object"
+          },
+          "organisers": {
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "title": "Organisers",
+            "type": "array"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/EventProfile"
+          },
+          "public": {
+            "title": "Public",
+            "type": "boolean"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "released": {
+            "description": "False: its files wait in staging until a publisher publishes it",
+            "title": "Released",
+            "type": "boolean"
+          },
+          "revision": {
+            "description": "Organiser edits; send it as If-Match",
+            "title": "Revision",
+            "type": "integer"
+          },
+          "server": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServerRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: another group's server (a guest operation)"
+          },
+          "signup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignupState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "signup_closes_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signup Closes At"
+          },
+          "signup_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signup Limit"
+          },
+          "signup_opens_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signup Opens At"
+          },
+          "slots": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Slots"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "specialist_roles": {
+            "items": {},
+            "title": "Specialist Roles",
+            "type": "array"
+          },
+          "start_at": {
+            "title": "Start At",
+            "type": "string"
+          },
+          "status": {
+            "description": "draft | pending | published | ended | cancelled",
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "verify_signatures": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verify Signatures"
+          },
+          "warnings": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "window": {
+            "$ref": "#/components/schemas/Window"
+          },
+          "zeus_map": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zeus Map"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "kind",
+          "kind_name",
+          "title",
+          "status",
+          "climate",
+          "climate_role_id",
+          "host_group",
+          "groups",
+          "created_by",
+          "author",
+          "author_name",
+          "organisers",
+          "assembly_at",
+          "start_at",
+          "duration_minutes",
+          "ends_at",
+          "signup_opens_at",
+          "signup_limit",
+          "signup_closes_at",
+          "min_players",
+          "auto_cancel",
+          "specialist_roles",
+          "how_to_join",
+          "dont_end_automatically",
+          "public",
+          "server",
+          "base_profile",
+          "base_profile_id",
+          "link",
+          "zeus_map",
+          "files",
+          "mission",
+          "warnings",
+          "released",
+          "hostname",
+          "max_players",
+          "verify_signatures",
+          "profile",
+          "window",
+          "frozen",
+          "channel_name",
+          "discord",
+          "cancel_reason",
+          "revision",
+          "change_seq",
+          "changed_by",
+          "changed_fields",
+          "changed_at",
+          "created_at",
+          "published_at",
+          "ended_at",
+          "opord"
+        ],
+        "title": "OperationSummary",
+        "type": "object"
+      },
+      "OperationsMeta": {
+        "description": "What a client needs to draw and edit operations (`GET /api/operations/meta`).",
+        "properties": {
+          "acronym": {
+            "title": "Acronym",
+            "type": "string"
+          },
+          "api_level": {
+            "title": "Api Level",
+            "type": "integer"
+          },
+          "climates": {
+            "items": {
+              "$ref": "#/components/schemas/Climate"
+            },
+            "title": "Climates",
+            "type": "array"
+          },
+          "defaults": {
+            "additionalProperties": true,
+            "title": "Defaults",
+            "type": "object"
+          },
+          "discord_roles": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Discord Roles",
+            "type": "array"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupRef"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "image_slots": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Image Slots",
+            "type": "array"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/Kind"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "limits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Limits",
+            "type": "object"
+          },
+          "max_days_ahead": {
+            "title": "Max Days Ahead",
+            "type": "integer"
+          },
+          "paragraphs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Paragraphs",
+            "type": "array"
+          },
+          "squadxml_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Squadxml Url"
+          },
+          "staff_roles": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Staff Roles",
+            "type": "object"
+          },
+          "standard_preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StandardPreset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "utc_offset": {
+            "title": "Utc Offset",
+            "type": "string"
+          },
+          "window": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Window",
+            "type": "object"
+          },
+          "zeus_maps": {
+            "items": {
+              "$ref": "#/components/schemas/ZeusMap"
+            },
+            "title": "Zeus Maps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "api_level",
+          "timezone",
+          "utc_offset",
+          "kinds",
+          "climates",
+          "zeus_maps",
+          "standard_preset",
+          "groups",
+          "discord_roles",
+          "staff_roles",
+          "squadxml_url",
+          "defaults",
+          "window",
+          "max_days_ahead",
+          "acronym",
+          "paragraphs",
+          "image_slots",
+          "limits"
+        ],
+        "title": "OperationsMeta",
+        "type": "object"
+      },
       "OpordIn": {
         "properties": {
           "command": {
@@ -1237,6 +4062,95 @@
         "title": "OrbatIn",
         "type": "object"
       },
+      "OrbatTemplate": {
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "mine": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The caller may change or delete it",
+            "title": "Mine"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "text",
+          "created_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "OrbatTemplate",
+        "type": "object"
+      },
+      "OrbatText": {
+        "properties": {
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "revision"
+        ],
+        "title": "OrbatText",
+        "type": "object"
+      },
       "OrganisersIn": {
         "properties": {
           "person_ids": {
@@ -1253,6 +4167,41 @@
           "person_ids"
         ],
         "title": "OrganisersIn",
+        "type": "object"
+      },
+      "PersonRef": {
+        "properties": {
+          "discord_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for the bot and Manage members",
+            "title": "Discord Id"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "display_name"
+        ],
+        "title": "PersonRef",
         "type": "object"
       },
       "PickIn": {
@@ -1274,6 +4223,91 @@
           "name"
         ],
         "title": "PickIn",
+        "type": "object"
+      },
+      "Place": {
+        "description": "Where the caller is: a slot (`slot_id`, `slot`, `squad`, `locked`) or a list (`list`, `reserve_position`,\n`role`).",
+        "properties": {
+          "list": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "maybe | cant | reserve | coming",
+            "title": "List"
+          },
+          "locked": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked"
+          },
+          "reserve_position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reserve Position"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "slot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot"
+          },
+          "slot_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Id"
+          },
+          "squad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Squad"
+          }
+        },
+        "title": "Place",
         "type": "object"
       },
       "PlaceIn": {
@@ -1298,6 +4332,146 @@
           }
         },
         "title": "PlaceIn",
+        "type": "object"
+      },
+      "ProfileRef": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ProfileRef",
+        "type": "object"
+      },
+      "Rating": {
+        "properties": {
+          "comment": {
+            "title": "Comment",
+            "type": "string"
+          },
+          "stars": {
+            "title": "Stars",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stars",
+          "comment"
+        ],
+        "title": "Rating",
+        "type": "object"
+      },
+      "RatingBoard": {
+        "properties": {
+          "average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average"
+          },
+          "closes_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closes At"
+          },
+          "cooperation": {
+            "description": "A guest operation: the host group's cooperation is rated, not the mission",
+            "title": "Cooperation",
+            "type": "boolean"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          },
+          "ratings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RatingEntry"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Each rating, for the organisers and staff",
+            "title": "Ratings"
+          }
+        },
+        "required": [
+          "average",
+          "count",
+          "closes_at",
+          "open",
+          "cooperation"
+        ],
+        "title": "RatingBoard",
+        "type": "object"
+      },
+      "RatingEntry": {
+        "properties": {
+          "comment": {
+            "title": "Comment",
+            "type": "string"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stars": {
+            "title": "Stars",
+            "type": "integer"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "person",
+          "stars",
+          "comment",
+          "updated_at"
+        ],
+        "title": "RatingEntry",
         "type": "object"
       },
       "RatingIn": {
@@ -1333,6 +4507,92 @@
         "title": "RejectIn",
         "type": "object"
       },
+      "RemoveIn": {
+        "properties": {
+          "entry_ids": {
+            "description": "lines of the report (`attendance.entries[].id`)",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "title": "Entry Ids",
+            "type": "array"
+          },
+          "person_ids": {
+            "description": "these persons' lines",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 200,
+            "title": "Person Ids",
+            "type": "array"
+          }
+        },
+        "title": "RemoveIn",
+        "type": "object"
+      },
+      "RequestOperation": {
+        "properties": {
+          "assembly_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assembly At"
+          },
+          "duration_minutes": {
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "start_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "title",
+          "kind",
+          "status",
+          "assembly_at",
+          "start_at",
+          "duration_minutes"
+        ],
+        "title": "RequestOperation",
+        "type": "object"
+      },
       "RoleIn": {
         "properties": {
           "color": {
@@ -1361,6 +4621,24 @@
           "id"
         ],
         "title": "RoleIn",
+        "type": "object"
+      },
+      "RoleRef": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "RoleRef",
         "type": "object"
       },
       "RolesBody": {
@@ -1458,6 +4736,639 @@
         "title": "ServerIn",
         "type": "object"
       },
+      "ServerMission": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "terrain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terrain"
+          }
+        },
+        "required": [
+          "name",
+          "terrain",
+          "size"
+        ],
+        "title": "ServerMission",
+        "type": "object"
+      },
+      "ServerRef": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name"
+        ],
+        "title": "ServerRef",
+        "type": "object"
+      },
+      "SignedOperation": {
+        "description": "The operation after a sign-up, slot or ORBAT change, with what the change found.",
+        "properties": {
+          "assembly_at": {
+            "title": "Assembly At",
+            "type": "string"
+          },
+          "attendance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceBoard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "author_name": {
+            "title": "Author Name",
+            "type": "string"
+          },
+          "auto_cancel": {
+            "title": "Auto Cancel",
+            "type": "boolean"
+          },
+          "base_profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "base_profile_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Profile Id"
+          },
+          "cancel_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Reason"
+          },
+          "change_seq": {
+            "title": "Change Seq",
+            "type": "integer"
+          },
+          "changed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed At"
+          },
+          "changed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed By"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "channel_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Name"
+          },
+          "climate": {
+            "description": "The played preset",
+            "title": "Climate",
+            "type": "string"
+          },
+          "climate_role_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Climate Role Id"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "discord": {
+            "additionalProperties": true,
+            "title": "Discord",
+            "type": "object"
+          },
+          "dont_end_automatically": {
+            "title": "Dont End Automatically",
+            "type": "boolean"
+          },
+          "duration_minutes": {
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "ends_at": {
+            "title": "Ends At",
+            "type": "string"
+          },
+          "files": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "description": "Uploaded files by slot (preset, map, banner): their name, `url` (relative to the supervisor's root), `staged`",
+            "title": "Files",
+            "type": "object"
+          },
+          "frozen": {
+            "description": "Its window is live: times can't move, some parts need Manage operations",
+            "title": "Frozen",
+            "type": "boolean"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupRef"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "host_group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GroupRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hostname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hostname"
+          },
+          "how_to_join": {
+            "title": "How To Join",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "kind_name": {
+            "title": "Kind Name",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "max_players": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Players"
+          },
+          "min_players": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Players"
+          },
+          "mission": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mission"
+          },
+          "my": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MyPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "offers": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Offer"
+            },
+            "title": "Offers",
+            "type": "array"
+          },
+          "opord": {
+            "additionalProperties": true,
+            "description": "Paragraph -> written (bool) in lists, its text in a full answer",
+            "title": "Opord",
+            "type": "object"
+          },
+          "orbat": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Squad"
+            },
+            "title": "Orbat",
+            "type": "array"
+          },
+          "organisers": {
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "title": "Organisers",
+            "type": "array"
+          },
+          "outcome": {
+            "additionalProperties": true,
+            "description": "`missing_dlc`: the modset's Creator DLC the member's Discord roles don't show (a warning, never a refusal); the ORBAT's report after an ORBAT change",
+            "title": "Outcome",
+            "type": "object"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/EventProfile"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "PATCH: new times became a request for a moderator (its id)",
+            "title": "Proposal"
+          },
+          "public": {
+            "title": "Public",
+            "type": "boolean"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RatingBoard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "released": {
+            "description": "False: its files wait in staging until a publisher publishes it",
+            "title": "Released",
+            "type": "boolean"
+          },
+          "requests": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ApprovalRequest"
+            },
+            "title": "Requests",
+            "type": "array"
+          },
+          "revision": {
+            "description": "Organiser edits; send it as If-Match",
+            "title": "Revision",
+            "type": "integer"
+          },
+          "server": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServerRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: another group's server (a guest operation)"
+          },
+          "signup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignupState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "signup_closes_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signup Closes At"
+          },
+          "signup_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signup Limit"
+          },
+          "signup_opens_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signup Opens At"
+          },
+          "signups": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/ListEntry"
+              },
+              "type": "array"
+            },
+            "default": {},
+            "description": "maybe | cant | reserve | coming",
+            "title": "Signups",
+            "type": "object"
+          },
+          "slots": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Slots"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "specialist_roles": {
+            "items": {},
+            "title": "Specialist Roles",
+            "type": "array"
+          },
+          "start_at": {
+            "title": "Start At",
+            "type": "string"
+          },
+          "status": {
+            "description": "draft | pending | published | ended | cancelled",
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "verify_signatures": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verify Signatures"
+          },
+          "warnings": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "window": {
+            "$ref": "#/components/schemas/Window"
+          },
+          "zeus_map": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zeus Map"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "kind",
+          "kind_name",
+          "title",
+          "status",
+          "climate",
+          "climate_role_id",
+          "host_group",
+          "groups",
+          "created_by",
+          "author",
+          "author_name",
+          "organisers",
+          "assembly_at",
+          "start_at",
+          "duration_minutes",
+          "ends_at",
+          "signup_opens_at",
+          "signup_limit",
+          "signup_closes_at",
+          "min_players",
+          "auto_cancel",
+          "specialist_roles",
+          "how_to_join",
+          "dont_end_automatically",
+          "public",
+          "server",
+          "base_profile",
+          "base_profile_id",
+          "link",
+          "zeus_map",
+          "files",
+          "mission",
+          "warnings",
+          "released",
+          "hostname",
+          "max_players",
+          "verify_signatures",
+          "profile",
+          "window",
+          "frozen",
+          "channel_name",
+          "discord",
+          "cancel_reason",
+          "revision",
+          "change_seq",
+          "changed_by",
+          "changed_fields",
+          "changed_at",
+          "created_at",
+          "published_at",
+          "ended_at",
+          "opord",
+          "outcome"
+        ],
+        "title": "SignedOperation",
+        "type": "object"
+      },
       "SignupIn": {
         "properties": {
           "role": {
@@ -1489,6 +5400,176 @@
           "status"
         ],
         "title": "SignupIn",
+        "type": "object"
+      },
+      "SignupState": {
+        "properties": {
+          "closes_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closes At"
+          },
+          "coming": {
+            "title": "Coming",
+            "type": "integer"
+          },
+          "full": {
+            "title": "Full",
+            "type": "boolean"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "opens_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opens At"
+          },
+          "requirements": {
+            "title": "Requirements"
+          },
+          "roles": {
+            "items": {},
+            "title": "Roles",
+            "type": "array"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "opens_at",
+          "limit",
+          "coming",
+          "full",
+          "closes_at",
+          "roles"
+        ],
+        "title": "SignupState",
+        "type": "object"
+      },
+      "Slot": {
+        "properties": {
+          "flagged": {
+            "description": "Its holder lost the required role",
+            "title": "Flagged",
+            "type": "boolean"
+          },
+          "holder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "locked": {
+            "description": "Closed, or its holder put there by an organiser",
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "missing_dlc": {
+            "description": "Creator DLC the modset needs that the holder's Discord roles don't show",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Dlc",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "offered": {
+            "description": "An open offer waits for it",
+            "title": "Offered",
+            "type": "boolean"
+          },
+          "required_role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoleRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only members with this Discord role may take it"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "locked",
+          "offered",
+          "required_role",
+          "holder",
+          "flagged",
+          "missing_dlc"
+        ],
+        "title": "Slot",
+        "type": "object"
+      },
+      "Slots": {
+        "properties": {
+          "closed": {
+            "title": "Closed",
+            "type": "integer"
+          },
+          "free": {
+            "title": "Free",
+            "type": "integer"
+          },
+          "other": {
+            "description": "Slots of squads that another group fills",
+            "title": "Other",
+            "type": "integer"
+          },
+          "taken": {
+            "title": "Taken",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "taken",
+          "closed",
+          "other",
+          "free"
+        ],
+        "title": "Slots",
         "type": "object"
       },
       "SpecialistRoleIn": {
@@ -1530,6 +5611,148 @@
           "name"
         ],
         "title": "SpecialistRoleIn",
+        "type": "object"
+      },
+      "Squad": {
+        "properties": {
+          "free": {
+            "title": "Free",
+            "type": "integer"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GroupRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Another group fills this squad in its own sign-up"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The squad it is under (the diagram's tree)",
+            "title": "Parent"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The NATO symbol's size (sqd, plt, ...)",
+            "title": "Size"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/Slot"
+            },
+            "title": "Slots",
+            "type": "array"
+          },
+          "unit_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The NATO symbol's type (inf, armor, ...)",
+            "title": "Unit Type"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slots",
+          "parent",
+          "unit_type",
+          "size",
+          "group",
+          "free"
+        ],
+        "title": "Squad",
+        "type": "object"
+      },
+      "StandardPreset": {
+        "properties": {
+          "cdlc": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cdlc",
+            "type": "array"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "mods": {
+            "title": "Mods",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "uploaded_at": {
+            "title": "Uploaded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "mods",
+          "cdlc",
+          "file",
+          "size",
+          "hash",
+          "uploaded_at"
+        ],
+        "title": "StandardPreset",
         "type": "object"
       },
       "SteamBody": {
@@ -1641,6 +5864,238 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "Window": {
+        "description": "An operation's window: from the assembly less `lead_minutes` to the end plus `buffer_minutes`.",
+        "properties": {
+          "ends_at": {
+            "title": "Ends At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the event server could not start",
+            "title": "Error"
+          },
+          "operation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operation Id"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          },
+          "public": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public"
+          },
+          "quiet_from": {
+            "title": "Quiet From",
+            "type": "string"
+          },
+          "server_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server Id"
+          },
+          "server_state": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The event server while the window is active",
+            "title": "Server State"
+          },
+          "starts_at": {
+            "title": "Starts At",
+            "type": "string"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "planned | upcoming | quiet | active | failed | ended; null: no window (not on our server, or not open)",
+            "title": "State"
+          },
+          "stopped_servers": {
+            "default": [],
+            "description": "Servers that start again at the end",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Stopped Servers",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "warn_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warn From"
+          }
+        },
+        "required": [
+          "starts_at",
+          "ends_at",
+          "quiet_from",
+          "state"
+        ],
+        "title": "Window",
+        "type": "object"
+      },
+      "ZeusMap": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "mission": {
+            "title": "Mission",
+            "type": "string"
+          },
+          "mod": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ZeusMapMod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mod_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mod Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "world": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "World"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "mission",
+          "world",
+          "mod",
+          "mod_id"
+        ],
+        "title": "ZeusMap",
+        "type": "object"
+      },
+      "ZeusMapMod": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "workshop_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workshop Id"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "workshop_id"
+        ],
+        "title": "ZeusMapMod",
+        "type": "object"
       }
     }
   },
@@ -1689,11 +6144,11 @@
     },
     "/api/events/stream": {
       "get": {
-        "description": "Server-Sent Events: ``hello`` (``boot``, ``last_id``, ``replayed``, ``gap``), the events missed since the\nresume point, then live ones. Each message is ``{kind, seq, server, data}``. A ``server`` event's player data\n(Steam IDs, GUIDs, kick reasons) needs ``players.view``; ``job`` events need ``jobs.view``. Job progress\ncomes at most every 5 s per job and is not replayed; a comment every 15 s keeps the connection open.",
+        "description": "Server-Sent Events: ``hello`` (``boot``, ``last_id``, ``replayed``, ``gap``, ``kinds``), the events missed\nsince the resume point, then live ones. Each message is ``{kind, seq, server, data}``. Each kind needs its own\npermission and the stream carries the kinds the caller may receive (403 when none): ``server``, ``servers`` and\n``app_update`` need ``server.view``, ``job`` ``jobs.view``, ``operation`` ``operations.view`` (a member's Home\nwithout ``server.view`` gets those). A ``server`` event's player data (Steam IDs, GUIDs, kick reasons) needs\n``players.view``. Job progress comes at most every 5 s per job, and ``app_update`` (the web console's banner) is not\nreplayed; a comment every 15 s keeps the connection open.",
         "operationId": "stream_api_events_stream_get",
         "parameters": [
           {
-            "description": "Comma separated: server, operation, job, servers, member, notice, system (default: all)",
+            "description": "Comma separated: server, operation, job, servers, member, notice, system, app_update (default: all but app_update)",
             "in": "query",
             "name": "kinds",
             "required": false,
@@ -1706,7 +6161,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Comma separated: server, operation, job, servers, member, notice, system (default: all)",
+              "description": "Comma separated: server, operation, job, servers, member, notice, system, app_update (default: all but app_update)",
               "title": "Kinds"
             }
           },
@@ -1841,7 +6296,7 @@
     },
     "/api/members": {
       "get": {
-        "description": "Persons from the roster with their account (admin, state, last login link), the permissions their Discord\nroles grant, and their Steam link's state.",
+        "description": "Persons from the roster with their account (admin, state, last login link), the permissions their Discord\nroles grant, their Steam link's state, and the ``actions`` the caller may take (app/api/actions.py).",
         "operationId": "list_members_api_members_get",
         "parameters": [
           {
@@ -1937,9 +6392,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response List Members Api Members Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/MemberList"
                 }
               }
             },
@@ -1992,9 +6445,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Erase Member Api Members Erase Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Erased"
                 }
               }
             },
@@ -2038,9 +6489,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response My Person Api Members Me Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/MyMember"
                 }
               }
             },
@@ -2073,9 +6522,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Unlink My Steam Api Members Me Steam Delete",
-                  "type": "object"
+                  "$ref": "#/components/schemas/MyMember"
                 }
               }
             },
@@ -2117,9 +6564,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Link My Steam Api Members Me Steam Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/MyMember"
                 }
               }
             },
@@ -2578,10 +7023,9 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/OperationSummary"
                   },
-                  "title": "Response List Operations Api Operations Get",
+                  "title": "Response 200 List Operations Api Operations Get",
                   "type": "array"
                 }
               }
@@ -2634,9 +7078,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Create Operation Api Operations Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             },
@@ -2753,10 +7195,9 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/Group"
                   },
-                  "title": "Response List Groups Api Operations Groups Get",
+                  "title": "Response 200 List Groups Api Operations Groups Get",
                   "type": "array"
                 }
               }
@@ -2795,14 +7236,20 @@
           "required": true
         },
         "responses": {
-          "201": {
+          "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Add Group Api Operations Groups Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Group"
                 }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             },
             "description": "Successful Response"
@@ -2866,9 +7313,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Update Group Api Operations Groups  Group Id  Patch",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Group"
                 }
               }
             },
@@ -2912,9 +7357,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Meta Api Operations Meta Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/OperationsMeta"
                 }
               }
             },
@@ -2949,10 +7392,9 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/ServerMission"
                   },
-                  "title": "Response Server Missions Api Operations Missions Get",
+                  "title": "Response 200 Server Missions Api Operations Missions Get",
                   "type": "array"
                 }
               }
@@ -3013,10 +7455,9 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/PersonRef"
                   },
-                  "title": "Response Persons Api Operations Persons Get",
+                  "title": "Response 200 Persons Api Operations Persons Get",
                   "type": "array"
                 }
               }
@@ -3090,10 +7531,12 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceTotals"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "JSON; with format=csv, a CSV file"
           },
           "422": {
             "content": {
@@ -3336,10 +7779,9 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/ApprovalRequest"
                   },
-                  "title": "Response List Requests Api Operations Requests Get",
+                  "title": "Response 200 List Requests Api Operations Requests Get",
                   "type": "array"
                 }
               }
@@ -3395,9 +7837,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Approve Request Api Operations Requests  Request Id  Approve Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApprovalRequest"
                 }
               }
             },
@@ -3462,9 +7902,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Reject Request Api Operations Requests  Request Id  Reject Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApprovalRequest"
                 }
               }
             },
@@ -3509,10 +7947,9 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/OrbatTemplate"
                   },
-                  "title": "Response List Templates Api Operations Templates Get",
+                  "title": "Response 200 List Templates Api Operations Templates Get",
                   "type": "array"
                 }
               }
@@ -3555,9 +7992,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Save Template Api Operations Templates Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/OrbatTemplate"
                 }
               }
             },
@@ -3667,9 +8102,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Change Template Api Operations Templates  Template Id  Patch",
-                  "type": "object"
+                  "$ref": "#/components/schemas/OrbatTemplate"
                 }
               }
             },
@@ -3770,9 +8203,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Operation Api Operations  Op Id  Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             },
@@ -3853,9 +8284,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Update Operation Api Operations  Op Id  Patch",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             },
@@ -3920,9 +8349,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Correct Attendance Api Operations  Op Id  Attendance Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             },
@@ -3951,6 +8378,71 @@
           }
         ],
         "summary": "Correct Attendance",
+        "tags": [
+          "operations"
+        ],
+        "x-act-as": true
+      }
+    },
+    "/api/operations/{op_id}/attendance/remove": {
+      "post": {
+        "description": "*Remove from the report* (organisers, Manage operations): these lines are deleted, unknown players' too, with\nthe persons' ratings. Not undone: a member can be added again, without their minutes. What is not in the report is\npassed over.",
+        "operationId": "remove_attendance_api_operations__op_id__attendance_remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "op_id",
+            "required": true,
+            "schema": {
+              "title": "Op Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Bearer": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Remove Attendance",
         "tags": [
           "operations"
         ],
@@ -3987,16 +8479,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "additionalProperties": true,
-                      "type": "object"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ],
-                  "title": "Response Cancel Api Operations  Op Id  Cancel Post"
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             },
@@ -4033,7 +8516,7 @@
     },
     "/api/operations/{op_id}/copy": {
       "post": {
-        "description": "*Copy operation*: a new draft with the same details, OPORD, files and organisers, a week later unless the\ntimes are given.",
+        "description": "*Copy operation*: a new draft with the same details, and with the ORBAT, OPORD, files and organisers unless\n``take`` names only some; a week later unless the times are given.",
         "operationId": "copy_api_operations__op_id__copy_post",
         "parameters": [
           {
@@ -4061,9 +8544,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Copy Api Operations  Op Id  Copy Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             },
@@ -4128,9 +8609,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Set Discord Api Operations  Op Id  Discord Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             },
@@ -4184,9 +8663,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response End Operation Api Operations  Op Id  End Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             },
@@ -4344,9 +8821,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Remove File Api Operations  Op Id  Files  Slot  Delete",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             },
@@ -4442,9 +8917,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Upload Image Api Operations  Op Id  Images  Slot  Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             },
@@ -4526,9 +8999,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Clear Mission Api Operations  Op Id  Mission Delete",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             },
@@ -4619,9 +9090,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Upload Mission Api Operations  Op Id  Mission Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             },
@@ -4704,9 +9173,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Pick Mission Api Operations  Op Id  Mission Pick Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             },
@@ -4770,9 +9237,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Accept Offer Api Operations  Op Id  Offers  Offer Id  Accept Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SignedOperation"
                 }
               }
             },
@@ -4836,9 +9301,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Decline Offer Api Operations  Op Id  Offers  Offer Id  Decline Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SignedOperation"
                 }
               }
             },
@@ -4912,9 +9375,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Offer Delivered Api Operations  Op Id  Offers  Offer Id  Delivered Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             },
@@ -4996,9 +9457,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Set Opord Api Operations  Op Id  Opord Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             },
@@ -5070,9 +9529,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Clear Orbat Api Operations  Op Id  Orbat Delete",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SignedOperation"
                 }
               }
             },
@@ -5125,9 +9582,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Orbat Api Operations  Op Id  Orbat Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/OrbatText"
                 }
               }
             },
@@ -5208,9 +9663,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Set Orbat Api Operations  Op Id  Orbat Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SignedOperation"
                 }
               }
             },
@@ -5292,9 +9745,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Set Organisers Api Operations  Op Id  Organisers Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             },
@@ -5387,9 +9838,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Upload Preset Api Operations  Op Id  Preset Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             },
@@ -5444,9 +9893,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Publish Api Operations  Op Id  Publish Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             },
@@ -5511,9 +9958,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Rate Api Operations  Op Id  Rating Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             },
@@ -5578,9 +10023,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Control Server Api Operations  Op Id  Server Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             },
@@ -5635,9 +10078,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Leave Api Operations  Op Id  Signup Delete",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SignedOperation"
                 }
               }
             },
@@ -5700,9 +10141,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Answer Api Operations  Op Id  Signup Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SignedOperation"
                 }
               }
             },
@@ -5776,9 +10215,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Place Person Api Operations  Op Id  Signups  Person Id  Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SignedOperation"
                 }
               }
             },
@@ -5852,9 +10289,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Assign Slot Api Operations  Op Id  Slots  Slot Id  Assign Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SignedOperation"
                 }
               }
             },
@@ -5918,9 +10353,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Remove Holder Api Operations  Op Id  Slots  Slot Id  Holder Delete",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SignedOperation"
                 }
               }
             },
@@ -5994,9 +10427,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Lock Slot Api Operations  Op Id  Slots  Slot Id  Lock Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SignedOperation"
                 }
               }
             },
@@ -6060,9 +10491,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Take Slot Api Operations  Op Id  Slots  Slot Id  Take Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SignedOperation"
                 }
               }
             },
@@ -6117,9 +10546,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Submit Api Operations  Op Id  Submit Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             },
@@ -6174,9 +10601,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Withdraw Api Operations  Op Id  Withdraw Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             },

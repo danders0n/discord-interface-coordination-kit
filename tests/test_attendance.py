@@ -90,6 +90,26 @@ async def test_organisers_correct_the_attendance(organise, guild, fake, clock):
     assert statuses[fake.persons["2"]["id"]] == statuses[fake.persons["3"]["id"]] == "excused"
 
 
+async def test_organisers_remove_members_from_the_report(organise, guild, fake, clock):
+    op = await reported(organise, fake, guild, clock)
+    stored = fake.operations[op["id"]]
+    stored["ratings"].append({"person_id": fake.persons["1"]["id"], "stars": 4, "comment": ""})
+    opened = acting(organise, guild, 1)
+    await press(ReportAction(op["id"], "edit"), opened)
+    editor = opened.replies[-1].kwargs["view"]
+    await editor._status(acting(organise, guild, 1), "remove")
+    asked = acting(organise, guild, 1)
+    await editor._members(asked, [guild.members[1], guild.members[2]])
+    assert said(asked) == "Remove from the attendance report for good, with their ratings: <@1>, <@2>?"
+    assert len(stored["entries"]) == 3  # (nothing yet: it asks)
+    sure = acting(organise, guild, 1)
+    await asked.replies[-1].kwargs["view"]._go(sure)
+    assert [e["person_id"] for e in stored["entries"]] == [None] and stored["ratings"] == []  # (the unknown player stays)
+    await run(organise)
+    fields = {f.name: f.value for f in (await report_message(organise, guild, op)).embeds[0].fields}
+    assert "Obecni (1)" not in fields and fields["Grali bez slotu (1)"] == "Ghost"
+
+
 async def test_end_operation_in_the_panel_after_the_start(organise, guild, fake, clock):
     op = fake.operation("Ibis", status="published", opord=OPORD, author_person_id=1)
     early = await panel_press(organise, guild, 1, op["id"], "end")

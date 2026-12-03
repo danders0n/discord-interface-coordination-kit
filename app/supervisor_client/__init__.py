@@ -443,6 +443,11 @@ class SupervisorClient:
         return await self.request("PUT", f"/api/operations/{int(op_id)}/attendance", act_as=act_as,
                                   json={"person_ids": [int(p) for p in person_ids], "status": status})
 
+    async def remove_attendance(self, act_as: int, op_id: int, person_ids: list[int]) -> dict[str, Any]:
+        """These persons' lines leave the report for good, with their ratings (one who isn't in it is passed over)."""
+        return await self.request("POST", f"/api/operations/{int(op_id)}/attendance/remove", act_as=act_as,
+                                  json={"person_ids": [int(p) for p in person_ids]})
+
     async def rate(self, act_as: int, op_id: int, stars: int, comment: str) -> dict[str, Any]:
         return await self.request("PUT", f"/api/operations/{int(op_id)}/rating", act_as=act_as,
                                   json={"stars": int(stars), "comment": comment[:1000]})
