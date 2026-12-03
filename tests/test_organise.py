@@ -12,6 +12,7 @@ from fakes import FakeAttachment, invoke
 from test_channel import at, row, run, stack  # noqa: F401  (stack: a fixture)
 from test_signup import ORBAT, OPORD, PUBLISH, acting, controls, front, moderation_thread, press, said  # noqa: F401
 
+from app.channel import render
 from app.discord_util import on_modal_error
 from app.links.service import LinkService
 from app.operations import ui
@@ -277,6 +278,16 @@ async def test_a_zeus_operation_picks_a_map_instead_of_a_preset_and_a_mission(or
     assert said(refused) == "That can't be done now; open the panel again to see what can."
 
 
+def test_the_join_link_is_one_discord_takes():
+    def url(page, status="published"):
+        return render.join_url({"status": status, "join": {"page_url": page}})
+
+    assert url("https://example.com/ass/join#op-1/0a") == "https://example.com/ass/join#op-1/0a"
+    assert url("http://localhost:8000/join#op-1/0a") is None and url("https://example.com/" + "x" * 500) is None
+    assert url("https://example.com/join#op-1/0a", "ended") is None and url(None) is None
+    assert render.join_url({"status": "published"}) is None and render.join_url({"status": "published", "join": None}) is None
+
+
 async def test_the_organisers_start_and_stop_the_server_in_the_window(organise, guild, fake, clock):
     """The supervisor never starts an operation's server: in its window the panel's *Server* starts, restarts and
     stops it (act-as), with players on it asks first; the info shows the state; outside the window there is none."""
@@ -308,6 +319,8 @@ async def test_the_organisers_start_and_stop_the_server_in_the_window(organise, 
     await run(organise)
     fields = {f.name: f.value for f in channel.messages[0].embeds[0].fields}
     assert fields["Serwer"] == "Event\n🟢 Działa"
+    join = channel.messages[0].view.children[0]  # the info's link to the supervisor's join page, while it runs
+    assert (join.label, join.url) == ("Dołącz do serwera", f"https://app.test/join#op-{op['id']}/{op['id']:032x}")
     pressed = await panel_press(organise, guild, 1, op["id"], "server")
     assert list(controls(pressed.replies[-1].kwargs["view"])) == [
         f"operation:server:{op['id']}:restart", f"operation:server:{op['id']}:stop"]
@@ -321,6 +334,8 @@ async def test_the_organisers_start_and_stop_the_server_in_the_window(organise, 
     await stop.replies[-1].kwargs["view"]._go(sure)
     assert sure.original_edits[-1]["content"] == "The server is stopped; the operation goes on."
     assert fake.operations[op["id"]]["server_running"] is False
+    await run(organise)
+    assert list(controls(channel.messages[0].view)) == [f"operation:panel:{op['id']}"]  # (no link any more)
     stranger = acting(organise, guild, 3)
     await press(ui.ServerAction(op["id"], "start"), stranger)
     assert said(stranger) == "You don't have the permission for this."

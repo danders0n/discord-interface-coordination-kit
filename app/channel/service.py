@@ -396,7 +396,8 @@ class OperationChannels:
         ctx = render.Context(self.language, self.clock(), files, row.thread_id)
         messages = render.messages(row.operation, ctx)
         if row.operation["status"] in render.OPEN:  # the organisers' panel under the info
-            messages["info"].view = panel_view(row.operation_id, self.language)
+            messages["info"].view = panel_view(row.operation_id, self.language,
+                                               render.join_url(row.operation))
         pages = [key for key in messages if key.startswith("orbat:")]
         if pages:  # the sign-up buttons under the last ORBAT message (None: removed, as on a cancelled operation)
             messages[pages[-1]].view = signup_ui.buttons(row.operation, self.language, ctx.now)

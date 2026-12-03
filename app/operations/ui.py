@@ -365,8 +365,12 @@ class PanelButton(discord.ui.DynamicItem[discord.ui.Button], template=r"operatio
         await reply(interaction, content, view=view)
 
 
-def panel_view(op_id: int, language: Any) -> discord.ui.View:
+def panel_view(op_id: int, language: Any, join: str | None = None) -> discord.ui.View:
+    """Under the info: *Join the server* (``join``: the supervisor's page; Discord's link buttons don't take
+    ``steam://``) while there is one, and the *Organiser panel*."""
     view = discord.ui.View(timeout=None)
+    if join:
+        view.add_item(discord.ui.Button(label=t("Join the server", language), url=join, emoji="🎮"))
     view.add_item(PanelButton(op_id, t("Organiser panel", language)))
     return view
 

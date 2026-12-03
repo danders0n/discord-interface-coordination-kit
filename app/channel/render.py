@@ -18,12 +18,14 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import discord
 
 from app.i18n import t
 
 MAX_CONTENT = 2000
+MAX_URL = 512  # of a link button
 MARKDOWN = re.compile(r"([\\*_`~|>#])")
 SPACER = "​\n"  # an empty first line: Discord trims a plain one
 COLOURS = {"draft": 0x95A5A6, "pending": 0xF1C40F, "published": 0x2ECC71, "ended": 0x3498DB, "cancelled": 0xE74C3C}
@@ -186,6 +188,17 @@ def info(op: dict[str, Any], ctx: Context) -> Message:
     if op["kind"] == "guest" and op.get("how_to_join"):
         embed.add_field(name=t("How to join", language), value=op["how_to_join"][:1024], inline=False)
     return Message(embeds=[embed])
+
+
+def join_url(op: dict[str, Any]) -> str | None:
+    """The supervisor's page to join the operation's server, for a link button: while the server runs the operation
+    (``join.page_url``: a secret address, with the game password on the page). Only an address Discord takes: it
+    refuses the whole message for one without a domain (``http://localhost``) or a longer one."""
+    url = str((op.get("join") or {}).get("page_url") or "")
+    parts = urlsplit(url)
+    if op["status"] != "published" or parts.scheme not in ("http", "https") or "." not in (parts.hostname or ""):
+        return None
+    return url if len(url) <= MAX_URL else None
 
 
 WORKSHOP = "https://steamcommunity.com/sharedfiles/filedetails/?id={id}"

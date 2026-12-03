@@ -515,6 +515,7 @@
   "Pick the status first.": "Najpierw wybierz status.",
   "Remove from the report": "Usuń z raportu",
   "Remove from the attendance report for good, with their ratings: {members}?": "Usunąć na stałe z raportu obecności, razem z ocenami: {members}?",
+  "Join the server": "Dołącz do serwera",
   "Remove": "Usuń",
   "Removed from the attendance report.": "Usunięto z raportu obecności.",
   "{average} ★ ({count} rating)": {

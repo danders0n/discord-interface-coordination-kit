@@ -1304,6 +1304,78 @@
         "title": "HeartbeatIn",
         "type": "object"
       },
+      "Join": {
+        "description": "How to join the server. A program (an API token, act-as) gets only `page_url`.",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "page_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A page without login that has the same, with a secret in its address; null: the app has no public address",
+            "title": "Page Url"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The game password; empty: none",
+            "title": "Password"
+          },
+          "port": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Port"
+          },
+          "steam_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Opens the game on the server, with the password",
+            "title": "Steam Url"
+          }
+        },
+        "required": [
+          "address",
+          "port",
+          "password",
+          "steam_url",
+          "page_url"
+        ],
+        "title": "Join",
+        "type": "object"
+      },
       "Kind": {
         "properties": {
           "id": {
@@ -2349,6 +2421,17 @@
             "title": "Id",
             "type": "integer"
           },
+          "join": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Join"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only while the server runs the operation's profile in its window"
+          },
           "key": {
             "title": "Key",
             "type": "string"
@@ -2685,6 +2768,7 @@
           "verify_signatures",
           "profile",
           "window",
+          "join",
           "frozen",
           "channel_name",
           "discord",
@@ -3531,6 +3615,17 @@
             "title": "Id",
             "type": "integer"
           },
+          "join": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Join"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only while the server runs the operation's profile in its window"
+          },
           "key": {
             "title": "Key",
             "type": "string"
@@ -3809,6 +3904,7 @@
           "verify_signatures",
           "profile",
           "window",
+          "join",
           "frozen",
           "channel_name",
           "discord",
@@ -5009,6 +5105,17 @@
             "title": "Id",
             "type": "integer"
           },
+          "join": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Join"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only while the server runs the operation's profile in its window"
+          },
           "key": {
             "title": "Key",
             "type": "string"
@@ -5351,6 +5458,7 @@
           "verify_signatures",
           "profile",
           "window",
+          "join",
           "frozen",
           "channel_name",
           "discord",

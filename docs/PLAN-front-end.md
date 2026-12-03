@@ -749,6 +749,12 @@ Asked by the owner (grilled 2026-12-03); the decisions and steps are in the supe
   (`POST /api/operations/{id}/attendance/remove` with `person_ids`, act-as, queueable): the lines and the ratings are
   deleted for good. An unknown player has no member to pick: those lines are removed in the app. The staff log words
   `attendance.removed` (`persons`, and `players` by in-game name).
+- **Step 2, join the server (2026-12-03):** while the server runs the operation, the info message has the link button
+  *Join the server* (`render.join_url`, `panel_view`). It opens the supervisor's page (`join.page_url`, a secret
+  address) with the Steam link, since Discord's link buttons don't take `steam://`. The server's start and stop are
+  changes in the feed, so the button comes and goes by itself. The bot never gets the game password. No capability is
+  required: an older supervisor sends no `join`, and there is no button. Nor is there one for an address without a
+  domain, which Discord would refuse together with the message.
 
 ### Next
 

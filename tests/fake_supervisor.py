@@ -138,6 +138,7 @@ class State:
     has_system_info: bool = True
     api_level: int = 2
     timezone: str = "CET"
+    public_base: str = "https://app.test/"  # the app's public address; "": no join pages
     utc_offset: str | None = None  # None: the system info has none (the bot then can't compare)
     bot_permissions: list[str] = field(default_factory=lambda: ["integration.act_as"])
     heartbeats: list[dict[str, Any]] = field(default_factory=list)
@@ -674,6 +675,13 @@ class State:
             return None
         return {"state": "running" if op.get("server_running") else "stopped", "profile": True}
 
+    def join(self, op: dict[str, Any]) -> dict[str, Any] | None:
+        """``join`` as a program reads it: the page's address only, while the server runs the operation."""
+        if (self.server_state(op) or {}).get("state") != "running" or not self.public_base:
+            return None
+        return {"address": None, "port": None, "password": None, "steam_url": None,
+                "page_url": f"{self.public_base}join#op-{op['id']}/{op['id']:032x}"}
+
     def actions(self, op: dict[str, Any], person: dict[str, Any]) -> list[str]:
         out, organiser = [], self.organises(op, person)
         if organiser and self.window_active(op):
@@ -717,6 +725,7 @@ class State:
                                        "ends_at": iso(ends + timedelta(minutes=30)),
                                        "state": "active" if self.window_active(op) else "planned",
                                        "server_state": self.server_state(op)},
+            "join": self.join(op),
             "frozen": False, "channel_name": self.channel_name(op), "discord": dict(op["discord"]),
             "cancel_reason": op["cancel_reason"], "revision": op["revision"], "change_seq": op["change_seq"],
             "changed_by": op["changed_by"], "changed_fields": list(op["changed_fields"]),
