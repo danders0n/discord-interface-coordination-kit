@@ -407,9 +407,10 @@ class SupervisorClient:
     # ---------------------------------------------------------------- files (act-as)
 
     async def upload(self, act_as: int, op_id: int, slot: str, filename: str, content: bytes) -> dict[str, Any]:
-        """``preset``, ``mission`` or an image slot (``map``, ``banner``): the operation, with the file's report
-        (``files.preset``, ``mission.report``, ``warnings``)."""
-        path = {"preset": "preset", "mission": "mission"}.get(slot, f"images/{_segment(slot)}")
+        """``preset``, ``preset_compat``, ``mission`` or an image slot (``map``, ``banner``): the operation, with the
+        file's report (``files.preset``, ``mission.report``, ``warnings``)."""
+        path = {"preset": "preset", "preset_compat": "preset-compat", "mission": "mission"}.get(
+            slot, f"images/{_segment(slot)}")
         form = aiohttp.FormData()
         form.add_field("file", content, filename=filename, content_type="application/octet-stream")
         return await self.request("PUT", f"/api/operations/{int(op_id)}/{path}", act_as=act_as, data=form,

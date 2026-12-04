@@ -389,6 +389,8 @@ def panel_sections(op: dict[str, Any]) -> list[str]:
         shown.append("orbat")
     # (frozen in the quiet period: not offered; zeus / training: a map on the base profile instead)
     shown += [a for a in ("preset", "mission", "map") if a in actions]
+    if "files" in actions and compat_wanted(op):  # (never on the host: also in the quiet period)
+        shown.append("compat")
     if "edit" in actions:
         shown += ["signup"] + (["limit", "roles"] if kind in render.COMING else []) + (
             ["minimum"] if kind == "zeus" else []) + (
@@ -402,6 +404,14 @@ def panel_sections(op: dict[str, Any]) -> list[str]:
     return shown
 
 
+def compat_wanted(op: dict[str, Any]) -> bool:
+    """The operation's preset has a Creator DLC, so it may have a second one without it: there is one, or the
+    supervisor reminds of it (an older one knows neither). Zeus and training have staff's."""
+    return op["kind"] not in render.COMING and (
+        "preset_compat" in (op.get("files") or {})
+        or any(w.get("code") == "no_compat_preset" for w in op.get("warnings") or []))
+
+
 def _status(status: str, locale: Any) -> str:
     return {"draft": t("Draft", locale), "pending": t("Waiting for approval", locale),
             "published": t("Published", locale), "ended": t("Ended", locale),
@@ -413,6 +423,8 @@ def warning_words(warning: dict[str, Any], locale: Any) -> str:
     return {"missing_dlc": t("The mission needs Creator DLC the preset lacks: {detail}", locale, detail=detail),
             "no_preset": t("The mission needs mods, but there is no preset: {detail}", locale, detail=detail),
             "missing_mods": t("The preset lacks mods the mission needs: {detail}", locale, detail=detail),
+            "no_compat_preset": t("The preset needs {detail}: add a preset without the DLC for players who don't own it "
+                                  "(not required).", locale, detail=detail),
             "mission_error": t("The mission has errors: {detail}", locale, detail=detail)}.get(
         str(warning.get("code")), detail)
 
@@ -445,6 +457,7 @@ def panel(op: dict[str, Any], locale: Any) -> tuple[str, discord.ui.View]:
     labels = {"server": t("Server", locale),
               "details": t("Details", locale), "choices": t("Type and groups", locale), "opord": t("OPORD", locale),
               "orbat": t("ORBAT", locale), "preset": t("Preset", locale), "mission": t("Mission", locale),
+              "compat": t("Preset without the DLC", locale),
               "map": t("Map", locale), "signup": t("Sign-up start", locale),
               "minimum": t("Minimum to go ahead", locale), "limit": t("Sign-up limit", locale),
               "join": t("How to join", locale), "author": t("Author", locale),
@@ -641,6 +654,11 @@ class PanelAction(discord.ui.DynamicItem[discord.ui.Button],
         from app.operations.files import PresetModal  # (the files' own module; it uses this one)
 
         await interaction.response.send_modal(PresetModal(interaction, op))
+
+    async def _compat(self, interaction: discord.Interaction, op: dict[str, Any]) -> None:
+        from app.operations.files import PresetModal
+
+        await interaction.response.send_modal(PresetModal(interaction, op, "preset_compat"))
 
     async def _mission(self, interaction: discord.Interaction, op: dict[str, Any]) -> None:
         from app.operations.files import MissionModal

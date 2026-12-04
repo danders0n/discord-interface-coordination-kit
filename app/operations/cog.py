@@ -41,11 +41,15 @@ class OperationCog(commands.Cog):
         return row.operation_id
 
     @operation.command(name="preset", description="Set the operation's Arma 3 Launcher preset (.html)")
-    @app_commands.describe(file="The preset exported from the Arma 3 Launcher")
-    async def preset(self, interaction: discord.Interaction, file: discord.Attachment) -> None:
+    @app_commands.describe(file="The preset exported from the Arma 3 Launcher",
+                           players="For players without the Creator DLC: the preset with the compatibility mods")
+    @app_commands.choices(players=[
+        app_commands.Choice(name=app_commands.locale_str("With the DLC"), value="preset"),
+        app_commands.Choice(name=app_commands.locale_str("Without the DLC"), value="preset_compat")])
+    async def preset(self, interaction: discord.Interaction, file: discord.Attachment, players: str = "preset") -> None:
         op_id = await self._here(interaction)
         if op_id is not None:
-            await files.set_preset(interaction, op_id, file)
+            await files.set_preset(interaction, op_id, file, "preset_compat" if players == "preset_compat" else "preset")
 
     @operation.command(name="image", description="Set the OPORD's banner or map image")
     @app_commands.describe(file="A PNG, JPG or WEBP image", slot="Banner (above the OPORD) or map")

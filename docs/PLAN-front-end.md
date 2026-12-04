@@ -100,7 +100,7 @@ warning about keeping "event" and "reservation" apart is dropped.
 | Plumbing back | After making the channel or thread, `PUT /api/operations/{id}/discord` (`channel_url`, `thread_url`). |
 | Header | The calendar of the next `calendar_days` from the cache; edited when one of its operations changes. |
 | Announcement | On publish, in the announcements channel, mentioning the announcement role and the climate's role (from `meta`); edited on change and cancel. |
-| Order | `order.py` as today, by the operations' start. |
+| Order | `order.py` as today, by the operations' start; in an archive category the newest first (2026-12-04). |
 
 ### Pings the bot schedules
 
@@ -755,6 +755,15 @@ Asked by the owner (grilled 2026-12-03); the decisions and steps are in the supe
   changes in the feed, so the button comes and goes by itself. The bot never gets the game password. No capability is
   required: an older supervisor sends no `join`, and there is no button. Nor is there one for an address without a
   domain, which Discord would refuse together with the message.
+- **Step 3, the compatibility preset (2026-12-04):** a modset with a Creator DLC may have a second preset
+  (`files.preset_compat`), a file for the players without the DLC. The channel's preset message has both files with
+  *With the DLC* / *Without the DLC*. It is uploaded with the panel's *Preset without the DLC* (its own button, since
+  it stays when *Preset* is frozen in the quiet period) or `/operation preset players:`. The button is there when the
+  supervisor reminds of it (`no_compat_preset`) or there is one, so an older supervisor shows none. A sign-up answers
+  with `compat_dlc` as a hint (`words.dlc_lines`), in place of the DLC warning.
+- **The archive's order (2026-12-04):** in an archive category the newest operation is at the top (`order.py`,
+  `archive=True`), and a channel that isn't an operation's is under them. The events category keeps the soonest first.
+  The archive categories that exist are put in order at the bot's next start.
 
 ### Next
 

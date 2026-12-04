@@ -505,6 +505,39 @@ async def test_files_are_uploaded_in_the_operations_channel(organise, guild, fak
     assert said(elsewhere) == "Use this in an operation's channel or its thread."
 
 
+DLC_PRESET = b'<tr data-type="ModContainer"></tr><tr data-type="DlcContainer"></tr>'
+
+
+async def test_a_preset_without_the_dlc(organise, guild, fake):
+    """A modset with a Creator DLC may have a second preset: asked for, uploaded and drawn next to the first."""
+    op = fake.operation("Ibis", author_person_id=1)
+    await run(organise)
+    channel = guild.get_channel((await row(organise, op["id"])).channel_id)
+    cog = OperationCog(organise)
+    none = acting(organise, guild, 1, channel.id)
+    await invoke(cog.preset, cog, none, file=FakeAttachment("c.html", b"x"), players="preset_compat")
+    assert said(none) == "The operation's preset has no Creator DLC, so it needs no preset without the DLC."
+    assert "compat" not in ui.panel_sections(fake.out(fake.operations[op["id"]], fake.persons["1"]))
+    first = acting(organise, guild, 1, channel.id)
+    await invoke(cog.preset, cog, first, file=FakeAttachment("ibis.html", DLC_PRESET))
+    assert said(first).endswith("⚠ The preset needs S.O.G. Prairie Fire: add a preset without the DLC for players who "
+                                "don't own it (not required).")
+    out = fake.out(fake.operations[op["id"]], fake.persons["1"])
+    out["my"]["actions"] = [a for a in out["my"]["actions"] if a not in ("preset", "mission")]  # (frozen)
+    assert "compat" in ui.panel_sections(out)
+
+    modal = modal_of(await panel_press(organise, guild, 1, op["id"], "compat"))
+    modal.file._values = [FakeAttachment("ibis.html", b'<tr data-type="ModContainer"></tr>' * 2)]
+    saved = acting(organise, guild, 1)
+    await modal.on_submit(saved)
+    assert said(saved) == "Preset saved: 2 mods."  # (nothing waits for an approval: it never reaches the server)
+    await run(organise)
+    message = channel.get_partial_message((await row(organise, op["id"])).messages["preset"])._find()
+    assert message.text.endswith("\nZ DLC: ibis.html\nBez DLC: compat-ibis.html")
+    files = message.edits[-1]["attachments"] if message.edits else message.kwargs["files"]
+    assert [f.filename for f in files] == ["ibis.html", "compat-ibis.html"]
+
+
 async def test_the_panel_takes_the_preset_and_the_mission_as_files(organise, guild, fake):
     op = fake.operation("Ibis", author_person_id=1)
     fake.server_missions = ["big.Altis.pbo"]

@@ -121,7 +121,8 @@ exactly the settings.
   never answers 429; a deleted message's fingerprint is dropped so it is posted again; append /
   delete continuations, re-post what follows a message that must go before it, or one deleted by hand; edits always
   pass `view`, as leaving it out keeps old buttons), `order.py` (a category's channels: `Ids.top` first, then the
-  rest, then the operations by start; one bulk position request, only when the order differs), `service.py`
+  rest, then the operations by start, in an archive category the newest first; one bulk position request, only when
+  the order differs), `service.py`
   (`OperationChannels`: `apply(op)` / `gone(id)` from the feed; a redraw converges on the operation: the channel, the
   overwrites (organisers and `meta`'s staff roles), the messages, the thread at publishing (Discord's card last,
   stored as `card`), the plumbing back, the announcement, the rename, the sign-up ping, the reminders, at the assembly the organisers'

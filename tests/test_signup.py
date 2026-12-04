@@ -135,6 +135,18 @@ async def test_squads_other_groups_fill_show_without_a_sign_up(front, guild, fak
     assert said(taken) == "Another group fills that squad in its own sign-up."
 
 
+async def test_a_sign_up_says_which_dlc_the_member_has_no_role_for(front, guild, fake):
+    op = fake.operation("Ibis", status="published")
+    fake.set_orbat(op["id"], ORBAT)
+    await run(front)
+    channel, cog = await channel_of(front, guild, op), SlotCog(front)
+    fake.outcome = {"missing_dlc": ["Global Mobilization"], "compat_dlc": ["S.O.G. Prairie Fire"]}
+    taken = acting(front, guild, 3, channel.id)
+    await invoke(cog.take, cog, taken, slot=str(slots(fake, op)["Alpha/Rifleman"]))
+    assert "⚠ This mission needs Creator DLC you have no role for: Global Mobilization." in said(taken)
+    assert "You have no role for S.O.G. Prairie Fire: if you don't own it, load the preset without the DLC" in said(taken)
+
+
 async def test_a_press_and_a_sign_up_in_the_app_both_show_and_a_taken_slot_is_refused(front, guild, fake):
     op = published(fake)
     ids = slots(fake, op)

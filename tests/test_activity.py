@@ -51,6 +51,13 @@ def test_an_edit_is_one_line_per_detail():
         "@mm zmienia „something_new” w **Zeus night** (<#55>): a → b."]
 
 
+def test_the_presets():
+    assert line("operation.file", by=MM, slot="preset_compat", action="set", name="Ibis compat", mods=2) == \
+        "@mm uploaded the preset without the DLC Ibis compat for **Zeus night** (<#55>)."
+    assert line("operation.file", by=MM, slot="preset_compat", action="removed", name="x") == \
+        "@mm removed the preset without the DLC of **Zeus night** (<#55>)."
+
+
 def test_sign_ups_and_the_orbat():
     assert line("signup.answered", person=ANNA, status="cant", kind="zeus") == \
         "<@11> answered Not coming for **Zeus night** (<#55>)."

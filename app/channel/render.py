@@ -536,11 +536,16 @@ def messages(op: dict[str, Any], ctx: Context) -> dict[str, Message]:
     """Every message of the channel, keyed in channel order."""
     found = {"info": info(op, ctx)}
     found |= opord(op, ctx)
-    preset = ctx.files.get("preset")
+    preset, compat = ctx.files.get("preset"), ctx.files.get("preset_compat")
     if preset is not None and preset.is_file():
         name = ((op.get("files") or {}).get("preset") or {}).get("preset_name") or preset.name
         heading_text = t("Modset for the Arma 3 Launcher: {name}", ctx.language, name=plain(name))
-        found["preset"] = Message(content=f"{SPACER}## {heading_text}", files=[preset])  # (a heading, as the OPORD's)
+        text, attached = f"{SPACER}## {heading_text}", [preset]  # (a heading, as the OPORD's)
+        if compat is not None and compat.is_file():
+            attached.append(compat)
+            text += "\n" + t("With the DLC: {file}", ctx.language, file=plain(preset.name))
+            text += "\n" + t("Without the DLC: {file}", ctx.language, file=plain(compat.name))
+        found["preset"] = Message(content=text, files=attached)
     found |= signup_messages(op, ctx)
     drawn = report(op, ctx)
     if drawn is not None:

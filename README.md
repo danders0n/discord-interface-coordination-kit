@@ -17,7 +17,7 @@ has not yet run against the real one; that is the release step (*Next* in the pl
   category. It holds the info, the OPORD, the preset, the ORBAT with its sign-up buttons (or *Coming* / *Not coming*
   for Zeus and training), and later the attendance report. It is marked DRAFT or WAITING FOR APPROVAL until
   published; then it gets a discussion thread and an announcement. When the operation is cancelled or over, it moves
-  to a quarter's archive category, and old quarters move into the database.
+  to a quarter's archive category (the newest at the top), and old quarters move into the database.
 - **Members:** sign up with the buttons or `/slot`, take freed slots offered by DM, rate missions, link Steam with
   `/link`, see `/operations`, `/attendance`, `/profile`, `/mission-maker` and `/group`.
 - **Organisers:** *Create operation* on the header opens the wizard; *Organiser panel* under each operation opens the

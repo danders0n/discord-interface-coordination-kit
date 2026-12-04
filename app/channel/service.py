@@ -25,7 +25,8 @@ to repeat, so a redraw after a crash, a restart or the bot's own echo does no ha
   ``archive_hours`` after the end. A deleted draft (a tombstone) loses its channel; an operation missing from a
   reset is archived if it was ever published, deleted otherwise.
 - The archive is a category per quarter of the start (``archive_pattern``), made when missing, with an overflow
-  ``(2)`` once one holds 50 channels; the channel is read-only there and its thread locked."""
+  ``(2)`` once one holds 50 channels; the channel is read-only there and its thread locked. The newest operation
+  stands at the top (app/channel/order.py)."""
 
 from __future__ import annotations
 
@@ -292,10 +293,10 @@ class OperationChannels:
                                                  OperationChannel.operation_id).where(
                 OperationChannel.channel_id.in_([c.id for c in category.channels])))).all()
         ids = self.ids()
-        top = ids.top if category_id == ids.events_category else ()
+        archive = category_id != ids.events_category
         starts = {channel: (start, op_id) for channel, start, op_id in rows if start is not None}
         try:
-            await order.apply(guild, category, top, starts)
+            await order.apply(guild, category, () if archive else ids.top, starts, archive)
         except discord.HTTPException as exc:
             log.warning("Putting %s in date order failed: %s", category.name, exc)
 
@@ -379,7 +380,10 @@ class OperationChannels:
         for slot, info in (op.get("files") or {}).items():
             if not isinstance(info, dict) or not info.get("file") or not info.get("hash"):
                 continue
-            name = Path(info.get("original") if slot == "preset" and info.get("original") else info["file"]).name
+            presets = slot in ("preset", "preset_compat")  # (players get a preset under the name it was uploaded with)
+            name = Path(info.get("original") if presets and info.get("original") else info["file"]).name
+            if slot == "preset_compat" and name == ((op["files"].get("preset") or {}).get("original")):
+                name = f"compat-{name}"  # (else the two can't be told apart)
             path = folder / str(info["hash"])[:16] / name
             if not path.is_file():
                 content = await self.client.operation_file(int(op["id"]), info["file"])
@@ -775,9 +779,11 @@ class OperationChannels:
 
     async def refresh_all(self) -> None:
         """After a restart: redraw every channel still drawn (missed changes, sign-up states), with its overwrites,
-        and put the events category in order (channels moved by hand)."""
+        and put the events category and the archive's in order (channels moved by hand)."""
         self._sort_later(self.ids().events_category)
         async with self.db.session() as session:
+            self._sort_later(*(await session.execute(select(OperationChannel.category_id).distinct().where(
+                OperationChannel.archived_at.is_not(None), OperationChannel.exported_at.is_(None)))).scalars())
             ids = (await session.execute(select(OperationChannel.operation_id).where(
                 OperationChannel.archived_at.is_(None), OperationChannel.exported_at.is_(None)))).scalars().all()
         for op_id in ids:

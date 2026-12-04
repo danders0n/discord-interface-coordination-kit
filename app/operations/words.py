@@ -27,6 +27,19 @@ def missing(items: list[Any], locale: Any) -> str:
     return t("Still missing: {items}.", locale, items=", ".join(names.get(str(i), str(i)) for i in items))
 
 
+def dlc_lines(body: dict[str, Any], locale: Any) -> list[str]:
+    """What a sign-up's ``outcome`` says about the preset's Creator DLC: those the member needs and has no role for,
+    and those the preset without the DLC does without."""
+    outcome, lines = body.get("outcome") or {}, []
+    if outcome.get("missing_dlc"):
+        lines.append(t("⚠ This mission needs Creator DLC you have no role for: {dlc}.", locale,
+                       dlc=", ".join(str(d) for d in outcome["missing_dlc"])))
+    if outcome.get("compat_dlc"):
+        lines.append(t("You have no role for {dlc}: if you don't own it, load the preset without the DLC from the "
+                       "operation's channel.", locale, dlc=", ".join(str(d) for d in outcome["compat_dlc"])))
+    return lines
+
+
 def refusal(code: str | None, body: Any, locale: Any) -> str | None:
     """Words for ``code`` (a refusal's ``body`` gives the details some codes carry), or None for a code not listed."""
     body = body if isinstance(body, dict) else {}
@@ -94,6 +107,7 @@ def refusal(code: str | None, body: Any, locale: Any) -> str | None:
         "not_pbo": t("Send the mission's .pbo file.", locale),
         "not_an_image": t("Send a PNG, JPG or WEBP image.", locale),
         "bad_preset": t("That file is not an Arma 3 Launcher preset.", locale),
+        "no_cdlc": t("The operation's preset has no Creator DLC, so it needs no preset without the DLC.", locale),
         "too_large": t("That file is too large.", locale),
         "unknown_mission": t("There is no such mission on the server.", locale),
         # the operation's server (docs/PLAN-front-end.md, *Operation tweaks III*)

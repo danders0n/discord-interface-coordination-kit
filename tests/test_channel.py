@@ -192,6 +192,30 @@ async def test_an_operation_is_archived_after_its_end(stack, guild, fake, clock)
     assert (await row(stack, op["id"])).archived_at is not None
 
 
+async def test_the_newest_operation_is_at_the_top_of_an_archive_category(stack, guild, fake, clock):
+    made = {}
+    for title, days in (("Second", 8), ("First", 5), ("Third", 11)):
+        day = clock.now + timedelta(days=days)
+        made[title] = fake.operation(title, status="published", assembly_at=day, start_at=day + timedelta(minutes=30))
+    await run(stack)
+    channels = {t: guild.get_channel((await row(stack, op["id"])).channel_id) for t, op in made.items()}
+    events = channels["First"].category
+    assert [c for c in events.channels if c in channels.values()] == [channels[t] for t in ("First", "Second", "Third")]
+    for title in ("Second", "Third", "First"):
+        fake.change(made[title]["id"], status="cancelled")
+        await run(stack)
+    archive = channels["First"].category
+    newest_first = [channels[t] for t in ("Third", "Second", "First")]
+    assert archive is not events and archive.channels == newest_first
+    # an archive from before this order (or channels moved by hand), and one that isn't the bot's: at the next start
+    other = await guild.create_text_channel("notes", category=archive)
+    for position, channel in enumerate([other, *reversed(newest_first)]):
+        channel.position = position
+    await stack.channels.refresh_all()
+    await settle(stack.channels)
+    assert archive.channels == [*newest_first, other]
+
+
 async def test_a_reset_redraws_and_what_is_missing_is_gone(stack, guild, fake):
     published = fake.operation("Published", status="published")
     draft = fake.operation("Draft")

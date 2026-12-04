@@ -483,6 +483,21 @@
         "title": "AttendanceTotals",
         "type": "object"
       },
+      "Body_upload_compat_preset_api_operations__op_id__preset_compat_put": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Arma 3 Launcher preset (.html)",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_compat_preset_api_operations__op_id__preset_compat_put",
+        "type": "object"
+      },
       "Body_upload_image_api_operations__op_id__images__slot__put": {
         "properties": {
           "file": {
@@ -2376,7 +2391,7 @@
               "additionalProperties": true,
               "type": "object"
             },
-            "description": "Uploaded files by slot (preset, map, banner): their name, `url` (relative to the supervisor's root), `staged`",
+            "description": "Uploaded files by slot (preset, preset_compat, map, banner): their name, `url` (relative to the supervisor's root), `staged`",
             "title": "Files",
             "type": "object"
           },
@@ -3570,7 +3585,7 @@
               "additionalProperties": true,
               "type": "object"
             },
-            "description": "Uploaded files by slot (preset, map, banner): their name, `url` (relative to the supervisor's root), `staged`",
+            "description": "Uploaded files by slot (preset, preset_compat, map, banner): their name, `url` (relative to the supervisor's root), `staged`",
             "title": "Files",
             "type": "object"
           },
@@ -5060,7 +5075,7 @@
               "additionalProperties": true,
               "type": "object"
             },
-            "description": "Uploaded files by slot (preset, map, banner): their name, `url` (relative to the supervisor's root), `staged`",
+            "description": "Uploaded files by slot (preset, preset_compat, map, banner): their name, `url` (relative to the supervisor's root), `staged`",
             "title": "Files",
             "type": "object"
           },
@@ -5225,7 +5240,7 @@
           },
           "outcome": {
             "additionalProperties": true,
-            "description": "`missing_dlc`: the modset's Creator DLC the member's Discord roles don't show (a warning, never a refusal); the ORBAT's report after an ORBAT change",
+            "description": "`missing_dlc`: the modset's Creator DLC the member's Discord roles don't show (a warning, never a refusal); `compat_dlc`: those the compatibility preset does without (a hint); the ORBAT's report after an ORBAT change",
             "title": "Outcome",
             "type": "object"
           },
@@ -5812,6 +5827,78 @@
             "title": "Cdlc",
             "type": "array"
           },
+          "compat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StandardPresetFile"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one for players without its Creator DLC"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "mods": {
+            "title": "Mods",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "uploaded_at": {
+            "title": "Uploaded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "mods",
+          "cdlc",
+          "file",
+          "size",
+          "hash",
+          "uploaded_at",
+          "compat"
+        ],
+        "title": "StandardPreset",
+        "type": "object"
+      },
+      "StandardPresetFile": {
+        "properties": {
+          "cdlc": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cdlc",
+            "type": "array"
+          },
           "file": {
             "anyOf": [
               {
@@ -5860,7 +5947,7 @@
           "hash",
           "uploaded_at"
         ],
-        "title": "StandardPreset",
+        "title": "StandardPresetFile",
         "type": "object"
       },
       "SteamBody": {
@@ -8808,7 +8895,7 @@
     },
     "/api/operations/{op_id}/files/{name}": {
       "get": {
-        "description": "A file of the operation by the name its ``files`` give (preset.html, map.png, banner.jpg). The preset comes\nunder the name it was uploaded with (``files.preset.original``).",
+        "description": "A file of the operation by the name its ``files`` give (preset.html, preset-compat.html, map.png, banner.jpg).\nA preset comes under the name it was uploaded with (``files.preset.original``).",
         "operationId": "get_file_api_operations__op_id__files__name__get",
         "parameters": [
           {
@@ -8889,7 +8976,8 @@
               "enum": [
                 "map",
                 "banner",
-                "preset"
+                "preset",
+                "preset_compat"
               ],
               "title": "Slot",
               "type": "string"
@@ -9975,6 +10063,89 @@
           }
         ],
         "summary": "Upload Preset",
+        "tags": [
+          "operations"
+        ],
+        "x-act-as": true
+      }
+    },
+    "/api/operations/{op_id}/preset-compat": {
+      "put": {
+        "description": "The second launcher preset (``files.preset_compat``), with the compatibility mods instead of the Creator DLC: a\nfile for the players only, the server takes nothing from it. 409, code no_cdlc, when the modset has no Creator DLC.",
+        "operationId": "upload_compat_preset_api_operations__op_id__preset_compat_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "op_id",
+            "required": true,
+            "schema": {
+              "title": "Op Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The revision the change was made on: 409 (code stale) if it moved on",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision the change was made on: 409 (code stale) if it moved on",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_compat_preset_api_operations__op_id__preset_compat_put"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Bearer": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Upload Compat Preset",
         "tags": [
           "operations"
         ],

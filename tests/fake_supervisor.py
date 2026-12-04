@@ -174,6 +174,7 @@ class State:
     # ({"name", "mods", "file": the name it was uploaded with}) or none (``standard_preset``)
     zeus_maps: list[dict[str, Any]] = field(default_factory=list)
     standard_preset: dict[str, Any] | None = None
+    outcome: dict[str, Any] = field(default_factory=dict)  # what every sign-up answers (``missing_dlc``, ``compat_dlc``)
     staff_roles: dict[str, list[str]] = field(default_factory=lambda: {"manage": [], "approve": []})
     acronym: str = "IBC"
     server_missions: list[str] = field(default_factory=list)
@@ -277,7 +278,8 @@ class State:
 
     def set_file(self, op_id: int, slot: str, content: bytes, name: str | None = None, **info: Any) -> None:
         """A file of the operation (``preset``, ``map``, ``banner``) as an upload in the app leaves it."""
-        name = name or {"preset": "preset.html", "map": "map.png", "banner": "banner.png"}[slot]
+        name = name or {"preset": "preset.html", "preset_compat": "preset-compat.html", "map": "map.png",
+                        "banner": "banner.png"}[slot]
         self.files[(op_id, name)] = content
         kind = "text/html" if name.endswith(".html") else "image/png"
         entry = {"file": name, "hash": hashlib.sha256(content).hexdigest(), "size": len(content), "type": kind} | info
@@ -701,6 +703,15 @@ class State:
             out.append("decide")
         return out
 
+    @staticmethod
+    def warnings(op: dict[str, Any]) -> list[dict[str, str]]:
+        """Only the reminder of a compatibility preset (the real one also compares the mission with the preset)."""
+        files = op["files"] or {}
+        preset = files.get("preset") or {}
+        if preset.get("cdlc") and not preset.get("generated") and "preset_compat" not in files:
+            return [{"code": "no_compat_preset", "detail": ", ".join(preset["cdlc_names"])}]
+        return []
+
     def out(self, op: dict[str, Any], person: dict[str, Any] | None = None, *, full: bool = True) -> dict[str, Any]:
         ends = op["start_at"] + timedelta(minutes=op["duration_minutes"])
         files = {name: dict(info) | {"url": f"api/operations/{op['id']}/files/{info['file']}"}
@@ -721,7 +732,7 @@ class State:
             "public": op["public"], "server": None if op["kind"] == "guest" else
             {"id": 2, "slug": "event", "name": "Event"}, "files": files, "mission": op["mission"] or None,
             "zeus_map": dict(op["zeus_map"]) if op.get("zeus_map") else None,
-            "warnings": [], "window": {"starts_at": iso(op["assembly_at"] - timedelta(minutes=45)),
+            "warnings": self.warnings(op), "window": {"starts_at": iso(op["assembly_at"] - timedelta(minutes=45)),
                                        "ends_at": iso(ends + timedelta(minutes=30)),
                                        "state": "active" if self.window_active(op) else "planned",
                                        "server_state": self.server_state(op)},
@@ -1257,23 +1268,34 @@ def make_app(state: State | None = None) -> web.Application:
         refused = _editable(op, request)
         if refused is not None:
             return refused
-        if slot in ("preset", "mission") and op["kind"] in COMING:  # (zeus / training: the base's, with a map)
+        if slot in ("preset", "preset_compat", "mission") and op["kind"] in COMING:  # (zeus / training: the base's, with a map)
             return _refuse("wrong_kind", "A Zeus or training operation uses its base profile's mods and mission")
+        if slot == "preset_compat" and not (op["files"].get("preset") or {}).get("cdlc"):
+            return _refuse("no_cdlc", "The modset has no Creator DLC: it needs no compatibility preset")
         form = await request.post()
         upload = form["file"]
         content = upload.file.read()
         staged = PUBLISH not in _person(request)["permissions"] and op["published_at"] is None  # (until approval)
         if slot == "mission":
             state.change(op["id"], by=_actor(request), mission={"name": upload.filename, "staged": staged})
-        elif slot == "preset":  # the launcher's file: one ModContainer row per mod
-            mods = [[str(n), f"mod {n}"] for n in range(content.decode("utf-8", "replace").count('data-type="ModContainer"'))]
-            state.set_file(op["id"], slot, content, "preset.html", original=upload.filename, mods=mods, staged=staged)
+        elif slot in ("preset", "preset_compat"):  # the launcher's file: one ModContainer row per mod, any DLC is SOG
+            text = content.decode("utf-8", "replace")
+            mods = [[str(n), f"mod {n}"] for n in range(text.count('data-type="ModContainer"'))]
+            dlc = 'data-type="DlcContainer"' in text
+            state.set_file(op["id"], slot, content, original=upload.filename, mods=mods,
+                           staged=staged and slot == "preset", cdlc=["vn"] if dlc else [],
+                           cdlc_names=["S.O.G. Prairie Fire"] if dlc else [])
+            if slot == "preset" and not dlc and "preset_compat" in op["files"]:
+                state.change(op["id"], files={k: v for k, v in op["files"].items() if k != "preset_compat"})
         else:
             state.set_file(op["id"], slot, content, f"{slot}.png")
         return _reply(op, request)
 
     async def upload_preset(request: web.Request) -> web.Response:
         return await _upload(request, "preset")
+
+    async def upload_compat_preset(request: web.Request) -> web.Response:
+        return await _upload(request, "preset_compat")
 
     async def upload_image(request: web.Request) -> web.Response:
         return await _upload(request, request.match_info["slot"])
@@ -1324,7 +1346,7 @@ def make_app(state: State | None = None) -> web.Application:
         return _error(status, message, code=code, **extra)
 
     def _signed(op: dict[str, Any], request: web.Request, outcome: dict[str, Any] | None = None) -> web.Response:
-        return web.json_response(state.out(op, _person(request)) | {"outcome": outcome or {}})
+        return web.json_response(state.out(op, _person(request)) | {"outcome": state.outcome | (outcome or {})})
 
     def _signer(op: dict[str, Any], request: web.Request, answer: bool = False):
         """The person signing up, or the refusal (the real ``Signups.signer``)."""
@@ -1967,6 +1989,7 @@ def make_app(state: State | None = None) -> web.Application:
     add.add_delete("/api/operations/{op_id:\\d+}/files/{slot}", remove_file)
     add.add_put("/api/operations/{op_id:\\d+}/images/{slot}", upload_image)
     add.add_put("/api/operations/{op_id:\\d+}/preset", upload_preset)
+    add.add_put("/api/operations/{op_id:\\d+}/preset-compat", upload_compat_preset)
     add.add_put("/api/operations/{op_id:\\d+}/mission", upload_mission)
     add.add_delete("/api/operations/{op_id:\\d+}/mission", clear_mission)
     add.add_post("/api/operations/{op_id:\\d+}/mission/pick", pick_mission)

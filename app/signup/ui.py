@@ -21,6 +21,7 @@ from app.channel import render
 from app.discord_util import answers, fleeting, reply, services, supervisor_words, thinking
 from app.i18n import t
 from app.links.ui import link_view
+from app.operations.words import dlc_lines
 from app.queued.ui import QUEUED, act_or_queue
 from app.supervisor_client import SupervisorError
 
@@ -50,11 +51,7 @@ async def words(interaction: discord.Interaction, body: dict[str, Any], done: st
                 ask_link: bool = False) -> tuple[str, discord.ui.View | None]:
     """``done`` with the supervisor's DLC warning; with *Link now* when ``ask_link`` (a slot or *Coming*) and it is
     the member's first sign-up without a Steam link (docs/PLAN.md, *Supervisor: attendance*)."""
-    locale, text = interaction.locale, done
-    missing = (body.get("outcome") or {}).get("missing_dlc") or []
-    if missing:
-        text += "\n" + t("⚠ This mission needs Creator DLC you have no role for: {dlc}.", locale,
-                         dlc=", ".join(str(m) for m in missing))
+    locale, text = interaction.locale, "\n".join([done, *dlc_lines(body, interaction.locale)])
     links = services(interaction).links
     if ask_link and links is not None and await links.ask_at_signup(interaction.user.id):
         text += "\n" + t("Link your Steam account so attendance counts you: press Link now, or use /link.", locale)

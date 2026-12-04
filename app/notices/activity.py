@@ -151,7 +151,12 @@ def _file(x: _Line) -> list[str]:
     fields = {"by": x.by, "operation": x.operation}
     if slot == "preset" and action == "set":
         return [t("{by} uploaded the preset {name} for {operation}.", language, name=x.text(x.get("name")), **fields)]
+    if slot == "preset_compat" and action == "set":
+        return [t("{by} uploaded the preset without the DLC {name} for {operation}.", language,
+                  name=x.text(x.get("name")), **fields)]
     wordings = {("preset", "removed"): t("{by} removed the preset of {operation}.", language, **fields),
+                ("preset_compat", "removed"): t("{by} removed the preset without the DLC of {operation}.", language,
+                                                **fields),
                 ("map", "set"): t("{by} uploaded the map of {operation}.", language, **fields),
                 ("map", "removed"): t("{by} removed the map of {operation}.", language, **fields),
                 ("banner", "set"): t("{by} uploaded the banner of {operation}.", language, **fields),

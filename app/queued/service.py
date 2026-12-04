@@ -26,6 +26,7 @@ from sqlalchemy import delete, func, select, update
 from app.db.models import QueuedAction
 from app.discord_util import supervisor_words
 from app.i18n import t
+from app.operations.words import dlc_lines
 from app.supervisor_client import SupervisorError, SupervisorUnreachable
 
 if TYPE_CHECKING:
@@ -169,10 +170,8 @@ class Queue:
 
     def success(self, row: QueuedAction, body: Any) -> str:
         text = row.done or t("Done.", row.locale)
-        missing = ((body.get("outcome") or {}).get("missing_dlc") or []) if isinstance(body, dict) else []
-        if missing:
-            text += "\n" + t("⚠ This mission needs Creator DLC you have no role for: {dlc}.", row.locale,
-                             dlc=", ".join(str(m) for m in missing))
+        if isinstance(body, dict):
+            text += "".join("\n" + line for line in dlc_lines(body, row.locale))
         return t("Sent now that the app is back: {text}", row.locale, text=text)
 
     def refusal(self, row: QueuedAction, error: SupervisorError, args: list[Any]) -> str:
