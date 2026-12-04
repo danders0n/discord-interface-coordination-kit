@@ -82,6 +82,11 @@ def plain(text: str) -> str:
     return MARKDOWN.sub(r"\\\1", text or "")
 
 
+def typed_name(name: str) -> str:
+    """Who comes for another group, typed by an organiser: never a mention or a link, only their name."""
+    return plain(name).replace("<", "\\<").replace("[", "\\[").replace("@", "@\u200b")
+
+
 def person(entry: dict[str, Any] | None) -> str:
     """A person of the operation: their mention when the supervisor gave the Discord id, else their name."""
     if not entry:
@@ -300,6 +305,11 @@ def ours(op: dict[str, Any]) -> list[dict[str, Any]]:
     return [squad for squad in op.get("orbat") or [] if squad.get("slots") and not theirs(squad)]
 
 
+def nameable(op: dict[str, Any]) -> list[dict[str, Any]]:
+    """Other groups' squads whose slots take a typed name (an older supervisor sends no ``guest_name``)."""
+    return [squad for squad in op.get("orbat") or [] if theirs(squad) and any("guest_name" in s for s in squad.get("slots") or [])]
+
+
 def _slot_line(number: int, slot: dict[str, Any], language: str) -> str:
     """```1.` Name (@Role) — holder``; a free, closed or offered slot in words."""
     role = slot.get("required_role") or {}
@@ -351,9 +361,10 @@ def orbat(op: dict[str, Any], ctx: Context) -> list[Message]:
                                  taken=f"**{counts.get('taken', 0)}/{counts.get('total', 0)}**"),
                       counts.get("closed", 0), counts.get("other", 0))]
     for squad in squads:
-        if theirs(squad):  # another group fills it in its own sign-up: its slots without holders, no sign-up here
+        if theirs(squad):  # another group fills it in its own sign-up: no sign-up here, only the names organisers typed
             head = f"**{plain(squad['name'])}** · *{t('{group} signs up for it on its own', language, group=plain(squad['group']['acronym']))}*"
-            lines = [f"`{n}.` {plain(slot['name'])}" for n, slot in enumerate(squad.get("slots") or [], 1)]
+            lines = [f"`{n}.` {plain(slot['name'])}" + (f" — {typed_name(slot['guest_name'])}" if slot.get("guest_name") else "")
+                     for n, slot in enumerate(squad.get("slots") or [], 1)]
             blocks.append("\n".join([head, *lines]))
             continue
         if not squad.get("slots"):  # a headquarters that only holds the tree (the supervisor's diagram)

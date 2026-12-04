@@ -121,10 +121,12 @@ async def test_squads_other_groups_fill_show_without_a_sign_up(front, guild, fak
     op = published(fake, kind="guest", host_group_id=7, how_to_join="ts3",
                    orbat="# Ours\nLead\n# Theirs < Ours @3rd\nSL\nRifleman x2\n# Platoon HQ @3RD\n")
     assert [s["name"] for s in fake.operations[op["id"]]["squads"]] == ["Ours", "Theirs", "Platoon HQ"]
+    fake.operations[op["id"]]["squads"][1]["slots"][1]["guest_name"] = "<@1> *Jan* @everyone"
     await run(front)
     channel = await channel_of(front, guild, op)
     board = "\n".join(texts(channel))
-    assert "**Theirs** · *3RD zapisuje się na nią u siebie*\n`1.` SL\n`2.` Rifleman\n`3.` Rifleman" in board
+    assert ("**Theirs** · *3RD zapisuje się na nią u siebie*\n`1.` SL\n"
+            "`2.` Rifleman — \\<@\u200b1\\> \\*Jan\\* @\u200beveryone\n`3.` Rifleman") in board  # (a name, never a mention)
     assert "**Platoon HQ** · *3RD zapisuje się na nią u siebie*" in board  # (no slots written: still shown)
     assert "Zajęte sloty: **0/1**" in board and "inne grupy: 3" in board
     squads = controls(channel.messages[-2].view)[f"squad:{op['id']}:0"]

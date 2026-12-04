@@ -1235,6 +1235,39 @@
         "title": "GroupRef",
         "type": "object"
       },
+      "GuestIn": {
+        "properties": {
+          "name": {
+            "description": "At most 60 characters; empty: clears it",
+            "maxLength": 500,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "GuestIn",
+        "type": "object"
+      },
+      "GuestsIn": {
+        "properties": {
+          "names": {
+            "description": "One per slot, from the top; the other slots are emptied",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Names",
+            "type": "array"
+          }
+        },
+        "required": [
+          "names"
+        ],
+        "title": "GuestsIn",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -5600,6 +5633,18 @@
             "title": "Flagged",
             "type": "boolean"
           },
+          "guest_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In another group's squad: who fills it, as an organiser typed it",
+            "title": "Guest Name"
+          },
           "holder": {
             "anyOf": [
               {
@@ -5655,6 +5700,7 @@
           "offered",
           "required_role",
           "holder",
+          "guest_name",
           "flagged",
           "missing_dlc"
         ],
@@ -5792,6 +5838,11 @@
             "title": "Slots",
             "type": "array"
           },
+          "taken": {
+            "description": "Slots with a holder; another group's: with a typed name",
+            "title": "Taken",
+            "type": "integer"
+          },
           "unit_type": {
             "anyOf": [
               {
@@ -5813,6 +5864,7 @@
           "unit_type",
           "size",
           "group",
+          "taken",
           "free"
         ],
         "title": "Squad",
@@ -10603,6 +10655,80 @@
         "x-act-as": true
       }
     },
+    "/api/operations/{op_id}/slots/{slot_id}/guest": {
+      "put": {
+        "description": "Organisers: who fills a slot of another group's squad, as plain text (code not_other_group for ours). Only shown.",
+        "operationId": "set_guest_api_operations__op_id__slots__slot_id__guest_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "op_id",
+            "required": true,
+            "schema": {
+              "title": "Op Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slot_id",
+            "required": true,
+            "schema": {
+              "title": "Slot Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedOperation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Bearer": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Set Guest",
+        "tags": [
+          "operations"
+        ],
+        "x-act-as": true
+      }
+    },
     "/api/operations/{op_id}/slots/{slot_id}/holder": {
       "delete": {
         "description": "Organisers: take the holder out of a slot; it is offered to the reserve list.",
@@ -10799,6 +10925,80 @@
           }
         ],
         "summary": "Take Slot",
+        "tags": [
+          "operations"
+        ],
+        "x-act-as": true
+      }
+    },
+    "/api/operations/{op_id}/squads/{squad_id}/guests": {
+      "put": {
+        "description": "Organisers: the names of another group's squad, from the top (blank lines passed over). 409, code\ntoo_many_names with ``slots``, when the squad has fewer slots.",
+        "operationId": "set_guests_api_operations__op_id__squads__squad_id__guests_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "op_id",
+            "required": true,
+            "schema": {
+              "title": "Op Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "squad_id",
+            "required": true,
+            "schema": {
+              "title": "Squad Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuestsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedOperation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Bearer": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Set Guests",
         "tags": [
           "operations"
         ],

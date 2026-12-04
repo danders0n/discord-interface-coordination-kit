@@ -761,6 +761,11 @@ Asked by the owner (grilled 2026-12-03); the decisions and steps are in the supe
   it stays when *Preset* is frozen in the quiet period) or `/operation preset players:`. The button is there when the
   supervisor reminds of it (`no_compat_preset`) or there is one, so an older supervisor shows none. A sign-up answers
   with `compat_dlc` as a hint (`words.dlc_lines`), in place of the DLC warning.
+- **Step 4, names in another group's slots (2026-12-04):** the slot tools also list other groups' squads, with only
+  *Name* (a slot) and *Paste names* (the squad, filled from its first slot). The board shows the names after the slots
+  (`render.typed_name`: escaped, never a mention). `render.ours` stays what members sign up for. An older supervisor
+  sends no `guest_name`, and those squads are not listed then. Not queued while the supervisor is down, like the other
+  slot tools.
 - **The archive's order (2026-12-04):** in an archive category the newest operation is at the top (`order.py`,
   `archive=True`), and a channel that isn't an operation's is under them. The events category keeps the soonest first.
   The archive categories that exist are put in order at the bot's next start.

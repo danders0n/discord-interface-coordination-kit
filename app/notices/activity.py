@@ -350,6 +350,19 @@ def _assigned(x: _Line) -> list[str]:
               slot=x.text(x["slot"]), operation=x.operation)]
 
 
+def _guest(x: _Line) -> list[str]:
+    fields = {"by": x.by, "slot": x.text(x["slot"]), "operation": x.operation}
+    if not x["named"]:
+        return [t("{by} cleared the name in {slot} in {operation}.", x.language, **fields)]
+    return [t("{by} typed who comes in {slot} in {operation}.", x.language, **fields)]
+
+
+def _guests(x: _Line) -> list[str]:
+    return [t(("{by} typed who comes in {squad} in {operation}: {count} name.",
+               "{by} typed who comes in {squad} in {operation}: {count} names."), x.language, by=x.by,
+              squad=x.text(x["squad"]), operation=x.operation, count=int(x["count"]))]
+
+
 def _removed(x: _Line) -> list[str]:
     return [t("{by} took {member} out of {slot} in {operation}.", x.language, by=x.by, member=x.who(x["person"]),
               slot=x.text(x["slot"]), operation=x.operation)]
@@ -415,7 +428,7 @@ WORDINGS: dict[str, Callable[[_Line], list[str]]] = {
     "orbat.set": _orbat_set, "orbat.cleared": _orbat_cleared, "slot.took": _took, "slot.left": _left,
     "signup.answered": _answered, "signup.placed": _placed, "signup.freed": _freed, "offer.made": _offer_made,
     "offer.declined": _offer_declined, "offer.expired": _offer_expired, "slot.locked": _locked,
-    "slot.assigned": _assigned, "slot.removed": _removed,
+    "slot.assigned": _assigned, "slot.removed": _removed, "slot.guest": _guest, "slot.guests": _guests,
     "attendance.corrected": _corrected, "attendance.removed": _attendance_removed,
     "attendance.confirmed": _confirmed, "attendance.rated": _rated,
     "link.removed": _link_removed, "account.renamed": _renamed,

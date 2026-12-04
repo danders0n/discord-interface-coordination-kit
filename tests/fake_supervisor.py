@@ -359,7 +359,8 @@ class State:
                 if holder is not None:
                     kept.add(holder)
                 made.append({"id": self._id("slot"), "name": name, "role_id": role_id, "locked": locked or bool(
-                    before and before["locked"] and holder), "holder": holder})
+                    before and before["locked"] and holder), "holder": holder,
+                    "guest_name": before.get("guest_name", "") if before and marks["group_id"] else ""})
             new.append({"id": self._id("squad"), "name": squad_name, "slots": made, **marks})
         ids = {squad["name"].casefold(): squad["id"] for squad in new}
         for squad in new:
@@ -517,8 +518,10 @@ class State:
                 s["holder"] is None and not s["locked"] for s in squad["slots"]), "slots": [
                 {"id": s["id"], "name": s["name"], "locked": s["locked"], "offered": s["id"] in offered,
                  "required_role": {"id": s["role_id"], "name": s["role_id"]} if s["role_id"] else None,
-                 "holder": self._person_out(s["holder"]), "flagged": False, "missing_dlc": []}
-                for s in squad["slots"]]} for squad in op["squads"]],
+                 "holder": self._person_out(s["holder"]), "guest_name": s.get("guest_name") or None,
+                 "flagged": False, "missing_dlc": []}
+                for s in squad["slots"]],
+                "taken": sum(bool(s["holder"] or s.get("guest_name")) for s in squad["slots"])} for squad in op["squads"]],
             "signups": lists,
             "offers": [{"id": o["id"], "slot_id": o["slot_id"], "person": self._person_out(o["person_id"]),
                         "to_all": o["person_id"] is None, "created_at": iso(o["created_at"]),
@@ -1569,6 +1572,36 @@ def make_app(state: State | None = None) -> web.Application:
         _changed(op, request)
         return _signed(op, request)
 
+    async def name_guest(request: web.Request) -> web.Response:
+        op = _organised(request)
+        if isinstance(op, web.Response):
+            return op
+        slot = state.slot(op, int(request.match_info["slot_id"]))
+        if slot is None:
+            return _refuse("no_slot", "No such slot", 404)
+        if not _theirs(op, slot):
+            return _refuse("not_other_group", "Names are typed only into the slots of another group's squad")
+        slot["guest_name"] = (await request.json())["name"]
+        _changed(op, request)
+        return _signed(op, request)
+
+    async def name_guests(request: web.Request) -> web.Response:
+        op = _organised(request)
+        if isinstance(op, web.Response):
+            return op
+        squad = next((s for s in op["squads"] if s["id"] == int(request.match_info["squad_id"])), None)
+        if squad is None:
+            return _refuse("no_squad", "No such squad", 404)
+        if not squad.get("group_id"):
+            return _refuse("not_other_group", "Names are typed only into the slots of another group's squad")
+        names = [n.strip() for n in (await request.json())["names"] if n.strip()]
+        if len(names) > len(squad["slots"]):
+            return _refuse("too_many_names", "More names than slots", slots=len(squad["slots"]), names=len(names))
+        for slot, name in zip(squad["slots"], names + [""] * len(squad["slots"])):
+            slot["guest_name"] = name
+        _changed(op, request)
+        return _signed(op, request)
+
     def _theirs(op: dict[str, Any], slot: dict[str, Any]) -> bool:
         return any(squad.get("group_id") and slot in squad["slots"] for squad in op["squads"])
 
@@ -1999,6 +2032,8 @@ def make_app(state: State | None = None) -> web.Application:
     add.add_post("/api/operations/{op_id:\\d+}/slots/{slot_id:\\d+}/take", take_slot)
     add.add_post("/api/operations/{op_id:\\d+}/slots/{slot_id:\\d+}/assign", assign_slot)
     add.add_put("/api/operations/{op_id:\\d+}/slots/{slot_id:\\d+}/lock", lock_slot)
+    add.add_put("/api/operations/{op_id:\\d+}/slots/{slot_id:\\d+}/guest", name_guest)
+    add.add_put("/api/operations/{op_id:\\d+}/squads/{squad_id:\\d+}/guests", name_guests)
     add.add_delete("/api/operations/{op_id:\\d+}/slots/{slot_id:\\d+}/holder", remove_holder)
     add.add_put("/api/operations/{op_id:\\d+}/signup", answer)
     add.add_delete("/api/operations/{op_id:\\d+}/signup", leave)

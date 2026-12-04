@@ -404,6 +404,16 @@ class SupervisorClient:
             return await self.request("DELETE", f"{path}/holder", act_as=act_as)
         return await self.request("POST", f"{path}/assign", act_as=act_as, json={"person_id": int(person_id)})
 
+    async def name_guest(self, act_as: int, op_id: int, slot_id: int, name: str) -> dict[str, Any]:
+        """An organiser's: who comes in a slot of another group's squad, by name ("" clears it)."""
+        return await self.request("PUT", f"/api/operations/{int(op_id)}/slots/{int(slot_id)}/guest", act_as=act_as,
+                                  json={"name": name})
+
+    async def name_guests(self, act_as: int, op_id: int, squad_id: int, names: list[str]) -> dict[str, Any]:
+        """An organiser's: the names of another group's whole squad, from its first slot; the rest are emptied."""
+        return await self.request("PUT", f"/api/operations/{int(op_id)}/squads/{int(squad_id)}/guests", act_as=act_as,
+                                  json={"names": names})
+
     # ---------------------------------------------------------------- files (act-as)
 
     async def upload(self, act_as: int, op_id: int, slot: str, filename: str, content: bytes) -> dict[str, Any]:

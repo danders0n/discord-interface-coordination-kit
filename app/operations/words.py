@@ -57,6 +57,9 @@ def refusal(code: str | None, body: Any, locale: Any) -> str | None:
     if code == "start_failed":
         return t("The server did not start: {reason}", locale,
                  reason=str(body.get("detail") or "?").removeprefix("The server did not start: ")[:500])
+    if code == "too_many_names":
+        return t("{names} names for {slots} slots: write the squad's slots in the ORBAT first.", locale,
+                 names=body.get("names") or "?", slots=body.get("slots") or "?")
     words = {
         "not_published": t("The operation isn't published yet.", locale),
         "not_open": t("Sign-up isn't open yet.", locale),
@@ -69,6 +72,8 @@ def refusal(code: str | None, body: Any, locale: Any) -> str | None:
         "offered": t("That slot is being offered to the reserve list.", locale),
         "locked": t("That slot is locked by the organisers.", locale),
         "other_group": t("Another group fills that squad in its own sign-up.", locale),
+        "not_other_group": t("Names are only for the slots of another group's squad.", locale),
+        "no_squad": t("That squad no longer exists.", locale),
         "unknown_map": t("There is no such map in the Zeus maps list.", locale),
         "closes_after_start": t("Sign-up must close before the start.", locale),
         "closes_before_opening": t("Sign-up must close after it opens.", locale),

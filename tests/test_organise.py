@@ -481,6 +481,41 @@ async def test_an_organiser_assigns_a_member_to_a_slot(organise, guild, fake):
     assert "HQ" not in [option.label for option in tools.children[0].options]  # (a squad without slots: nothing to pick)
 
 
+async def test_an_organiser_types_who_comes_for_another_group(organise, guild, fake):
+    fake.groups = [{"id": 7, "acronym": "3RD", "name": "3rd Rangers"}]
+    op = fake.operation("Ibis", kind="guest", host_group_id=7, how_to_join="ts3", status="published", opord=OPORD, author_person_id=1)
+    fake.set_orbat(op["id"], "# Alpha\nLead\n# Bravo @3RD\nSL\nRifleman x2\n")
+    bravo = fake.operations[op["id"]]["squads"][1]
+    tools = SlotTools(acting(organise, guild, 1), fake.out(fake.operations[op["id"]], fake.persons["1"]))
+    assert [(o.label, o.description) for o in tools.children[0].options] == [("Alpha", None), ("Bravo", "3RD")]
+    await tools._squad(acting(organise, guild, 1), bravo["id"])
+    assert [c.label for c in tools.children[2:]] == ["Paste names"]
+    asked = acting(organise, guild, 1)
+    await tools._names(asked, bravo["id"])
+    modal, saved = modal_of(asked), acting(organise, guild, 1)
+    submit(modal, text="Kowalski\n\nNowak\n")
+    await modal.on_submit(saved)
+    assert said(saved) == "Saved." and [s["guest_name"] for s in bravo["slots"]] == ["Kowalski", "Nowak", ""]
+    await tools._slot(acting(organise, guild, 1), bravo["slots"][1]["id"])
+    assert [c.label for c in tools.children[2:]] == ["Name", "Paste names"]  # (nothing to lock or assign)
+    asked = acting(organise, guild, 1)
+    await tools._name(asked, bravo["slots"][1]["id"])
+    modal = modal_of(asked)
+    assert modal.text.default == "Nowak"  # (as the paste left it)
+    submit(modal, text="")
+    await modal.on_submit(acting(organise, guild, 1))
+    assert [s["guest_name"] for s in bravo["slots"]] == ["Kowalski", "", ""]
+    asked, saved = acting(organise, guild, 1), acting(organise, guild, 1)
+    await tools._names(asked, bravo["id"])
+    modal = modal_of(asked)
+    submit(modal, text="a\nb\nc\nd")
+    try:
+        await modal.on_submit(saved)
+    except Exception as exc:  # noqa: BLE001
+        await on_modal_error(modal, saved, exc)
+    assert said(saved) == "4 names for 3 slots: write the squad's slots in the ORBAT first."
+
+
 # ---------------------------------------------------------------- files and the list
 
 
