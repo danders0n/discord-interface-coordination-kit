@@ -5686,7 +5686,7 @@
             "title": "Role"
           },
           "status": {
-            "description": "maybe, cant (a zeus operation's Not coming), reserve (no slot free for you) or coming (zeus / training)",
+            "description": "maybe, cant (not offered in zeus / training), reserve (no slot free for you) or coming (zeus / training)",
             "enum": [
               "maybe",
               "cant",
@@ -10614,7 +10614,7 @@
         "x-act-as": true
       },
       "put": {
-        "description": "Maybe, Can't come (Not coming), the reserve list (only when no slot is free for you), or Coming (zeus /\ntraining; code full at the limit). Coming takes one of the operation's specialist roles, ``role`` (code\nrole_full at its limit, unknown_role); coming already, it changes the role. Maybe and Can't come work before\nsign-up opens.",
+        "description": "Maybe, Can't come, the reserve list (only when no slot is free for you), or Coming (zeus /\ntraining; code full at the limit). Coming takes one of the operation's specialist roles, ``role`` (code\nrole_full at its limit, unknown_role); coming already, it changes the role. Maybe and Can't come work before\nsign-up opens.",
         "operationId": "answer_api_operations__op_id__signup_put",
         "parameters": [
           {

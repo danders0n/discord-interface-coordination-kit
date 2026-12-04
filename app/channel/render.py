@@ -31,7 +31,7 @@ SPACER = "​\n"  # an empty first line: Discord trims a plain one
 COLOURS = {"draft": 0x95A5A6, "pending": 0xF1C40F, "published": 0x2ECC71, "ended": 0x3498DB, "cancelled": 0xE74C3C}
 PARAGRAPHS = ("situation", "mission", "execution", "sustainment", "command")
 OPEN = ("draft", "pending", "published")
-COMING = ("zeus", "training")  # no ORBAT: Coming / Not coming
+COMING = ("zeus", "training")  # no ORBAT: Coming / Maybe coming
 
 
 @dataclass
@@ -437,10 +437,10 @@ def requirements_line(op: dict[str, Any], language: Any) -> str | None:
 
 def coming_list(op: dict[str, Any], ctx: Context) -> list[Message]:
     """A Zeus or training operation: the header (and a Zeus operation's minimum), then Coming, one person per line
-    (by specialist role when it has some: each role with its limit and minimum, then those coming as none), and Not
-    coming."""
+    (by specialist role when it has some: each role with its limit and minimum, then those coming as none), and Maybe
+    coming. Not coming is only what was answered before there was a Maybe."""
     language, lists = ctx.language, op.get("signups") or {}
-    coming, not_coming = lists.get("coming") or [], lists.get("cant") or []
+    coming, maybe, not_coming = (lists.get(name) or [] for name in ("coming", "maybe", "cant"))
     limit = f"/{op['signup_limit']}" if op.get("signup_limit") else ""
     header = _header(op, ctx, t("Coming: {count}", language, count=f"**{len(coming)}{limit}**"))
     if line := requirements_line(op, language):
@@ -459,7 +459,9 @@ def coming_list(op: dict[str, Any], ctx: Context) -> list[Message]:
         blocks.append(f"**{t('Others coming', language)}** ({len(rest)})\n{_mentions(rest, language, chr(10), 1500)}")
     else:
         blocks.append(f"**{t('Coming', language)}** ({len(coming)}{limit})\n{_mentions(coming, language, chr(10), 1500)}")
-    blocks.append(f"**{t('Not coming', language)}** ({len(not_coming)})\n{_mentions(not_coming, language, chr(10), 1500)}")
+    blocks.append(f"**{t('Maybe coming', language)}** ({len(maybe)})\n{_mentions(maybe, language, chr(10), 1500)}")
+    if not_coming:
+        blocks.append(f"**{t('Not coming', language)}** ({len(not_coming)})\n{_mentions(not_coming, language, chr(10), 1500)}")
     if roles and phase(op, ctx.now) == "open":
         blocks.append("-# " + t("Pick a specialist role from the list below to come as it, or press Coming.", language))
     return [Message(content=text) for text in texts(blocks, "\n\n")]

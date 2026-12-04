@@ -323,8 +323,10 @@ def _left(x: _Line) -> list[str]:
 
 def _list_name(x: _Line, status: str) -> str:
     language = x.language
-    return {"maybe": t("Maybe", language), "reserve": t("Reserve list", language), "coming": t("Coming", language),
-            "cant": t("Not coming", language) if x.get("kind") in COMING else t("Can't come", language)}[status]
+    coming = x.get("kind") in COMING
+    return {"maybe": t("Maybe coming", language) if coming else t("Maybe", language),
+            "reserve": t("Reserve list", language), "coming": t("Coming", language),
+            "cant": t("Not coming", language) if coming else t("Can't come", language)}[status]
 
 
 def _answered(x: _Line) -> list[str]:

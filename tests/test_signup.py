@@ -215,6 +215,25 @@ async def test_a_zeus_operation_counts_coming_and_turns_coming_off_when_full(fro
     assert said(late) == "The operation is full."
 
 
+async def test_a_zeus_operation_is_answered_with_coming_or_maybe_coming(front, guild, fake):
+    op = published(fake, kind="zeus", orbat="", signup_limit=1)
+    await run(front)
+    view = (await channel_of(front, guild, op)).messages[-2].view
+    assert [(b.custom_id.split(":")[-1], b.label) for b in controls(view).values()] == \
+        [("coming", "Będę"), ("maybe", "Może będę"), ("leave", "Wypisz się")]
+    await press(SignupAction(op["id"], "coming"), acting(front, guild, 1))
+    maybe = acting(front, guild, 2)
+    await press(SignupAction(op["id"], "maybe"), maybe)  # (full or not)
+    assert said(maybe) == "Noted."
+    await run(front)
+    board = "\n".join(texts(await channel_of(front, guild, op)))
+    assert "**Będę** (1/1)\n<@1>" in board and "**Może będę** (1)\n<@2>" in board and "Nie będę" not in board
+    await press(SignupAction(op["id"], "cant"), acting(front, guild, 2))  # a message of before still has Not coming
+    await run(front)
+    board = "\n".join(texts(await channel_of(front, guild, op)))
+    assert "**Może będę** (0)" in board and "**Nie będę** (1)\n<@2>" in board
+
+
 async def test_a_zeus_operation_lists_coming_by_specialist_role(front, guild, fake):
     roles = [{"name": "Command", "limit": 1}, {"name": "Medic", "limit": None}]
     op = published(fake, kind="zeus", orbat="", specialist_roles=roles)

@@ -547,8 +547,8 @@ class State:
                     actions.append("coming")
                 elif state == "open" and current == "coming" and op.get("specialist_roles"):
                     actions.append("coming")  # (another role)
-                if current != "cant":
-                    actions.append("cant")
+                if current != "maybe":
+                    actions.append("maybe")
             else:
                 if state == "open" and not pinned:
                     actions.append("take")
@@ -1441,7 +1441,7 @@ def make_app(state: State | None = None) -> web.Application:
         person, refused = _signer(op, request, answer=status in ("maybe", "cant"))
         if refused is not None:
             return refused
-        if (status == "coming") != (op["kind"] in COMING) and status != "cant":
+        if status == ("reserve" if op["kind"] in COMING else "coming"):
             return _refuse("wrong_kind", "That answer doesn't fit this operation")
         entry, role = state.entry(op, person["id"]), None
         again = entry is not None and entry["status"] == "coming"

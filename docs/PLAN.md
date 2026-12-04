@@ -233,7 +233,7 @@ Decided 2026-10-31. A Zeus event has no ORBAT, only a list of who is coming.
 
 | Topic | Decision |
 |---|---|
-| Buttons | *Coming*, *Not coming* and *Leave* on the sign-up message, which lists both groups of members. Pressing the other button moves the member; pressing the same one again only answers privately that they are already on that list; *Leave* takes them off both (decided 2026-10-31). No *Maybe*, no reserve list. |
+| Buttons | *Coming*, *Not coming* and *Leave* on the sign-up message, which lists both groups of members. Pressing the other button moves the member; pressing the same one again only answers privately that they are already on that list; *Leave* takes them off both (decided 2026-10-31). No *Maybe*, no reserve list. **Changed 2026-12-04:** *Coming*, *Maybe coming* and *Leave*; no *Not coming*. A maybe holds no place. |
 | Limit | Optional, set in the panel; none by default. When *Coming* reaches it, *Coming* is disabled until someone leaves. No offers, no reserve. Lowering it below the number already coming keeps everyone. |
 | Rules kept | Sign-up start, closing at the start time, and the overlap check work as for slots: *Coming* counts as holding a slot. |
 | Specialist roles | Decided 2026-11-22. The organisers list roles a member may come as (e.g. *Command*, *Medic x3*: at most 3), at most 10. A list under the sign-up message picks one (or none); picking another changes it. The sign-up message lists each role with its people and limit, then the others coming. A role's limit counts within the event's. |

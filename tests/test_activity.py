@@ -61,6 +61,8 @@ def test_the_presets():
 def test_sign_ups_and_the_orbat():
     assert line("signup.answered", person=ANNA, status="cant", kind="zeus") == \
         "<@11> answered Not coming for **Zeus night** (<#55>)."
+    assert line("signup.answered", "pl", person=ANNA, status="maybe", kind="zeus") == \
+        "<@11> odpowiada „Może będę” na **Zeus night** (<#55>)."
     assert line("signup.answered", "pl", person=ANNA, status="coming", kind="zeus") == \
         "<@11> odpowiada „Będę” na **Zeus night** (<#55>)."
     assert line("slot.took", person=ANNA, slot="Alpha / Lead", from_slot="Bravo / Medic", from_offer=True) == \

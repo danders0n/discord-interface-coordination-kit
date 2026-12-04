@@ -14,7 +14,7 @@ has not yet run against the real one; that is the release step (*Next* in the pl
 - **Roster:** pushes the server's members and roles to the supervisor (at start, daily, and on every join, leave,
   rename or role change). The supervisor makes accounts from them by its Discord roles table.
 - **Operation channels:** every operation, whether made on Discord or in the app, gets a channel in the operations
-  category. It holds the info, the OPORD, the preset, the ORBAT with its sign-up buttons (or *Coming* / *Not coming*
+  category. It holds the info, the OPORD, the preset, the ORBAT with its sign-up buttons (or *Coming* / *Maybe coming*
   for Zeus and training), and later the attendance report. It is marked DRAFT or WAITING FOR APPROVAL until
   published; then it gets a discussion thread and an announcement. When the operation is cancelled or over, it moves
   to a quarter's archive category (the newest at the top), and old quarters move into the database.

@@ -774,6 +774,10 @@ Asked by the owner (grilled 2026-12-03); the decisions and steps are in the supe
   none, so the bot stores none. When no server is free the answer says why for each (`no_test_server`). The staff log
   words `operation.test` and `operation.test_failed`. An older supervisor never offers `test`, so no capability is
   asked for.
+- **Maybe coming (2026-12-04):** a Zeus or training operation's buttons are *Coming*, *Maybe coming* (`maybe`) and
+  *Leave*. It holds no place and works when the operation is full. *Not coming* answers from before are listed while
+  there are any, and an old message's button still sends `cant`. It needs the supervisor of the same day: an older one
+  refuses `maybe` there.
 - **The archive's order (2026-12-04):** in an archive category the newest operation is at the top (`order.py`,
   `archive=True`), and a channel that isn't an operation's is under them. The events category keeps the soonest first.
   The archive categories that exist are put in order at the bot's next start.

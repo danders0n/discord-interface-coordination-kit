@@ -104,8 +104,10 @@ class OperationCog(commands.Cog):
             if op.get("status") != "published" or assembly is None or (assembly - now).days >= days:
                 continue
             place = (op.get("my") or {}).get("place") or {}
+            of_kind = names | {"maybe": t("Maybe coming", locale), "cant": t("Not coming", locale)} \
+                if op["kind"] in render.COMING else names
             mine = t("your slot: {slot}", locale, slot=render.plain(place["slot"])) if place.get("slot") else \
-                names.get(place.get("list") or "", "")
+                of_kind.get(place.get("list") or "", "")
             row = await s.channels.row(int(op["id"]))
             link = f" · <#{row.channel_id}>" if row is not None and row.channel_id else ""
             lines.append(f"{render.ts(assembly, 'f')} · {render.plain(render.op_kind(op, locale))} · "
