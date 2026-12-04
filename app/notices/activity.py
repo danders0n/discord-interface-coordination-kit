@@ -249,6 +249,39 @@ def _server_failed(x: _Line) -> list[str]:
               operation=x.operation, reason=x.text(x.get("reason")))]
 
 
+def _test(x: _Line) -> list[str]:
+    """A test before the window: started, restarted, extended or stopped by hand, or ended by the supervisor (``how``)."""
+    action, server = x.get("action"), x.text(x.get("server"))
+    if action == "start":
+        line = t("{by} started a test of {operation} on {server}, until {when}.", x.language, by=x.by,
+                 operation=x.operation, server=server, when=x.when(x.get("until"), "t"))
+    elif action == "restart":
+        line = t("{by} restarted the test of {operation} on {server}.", x.language, by=x.by, operation=x.operation,
+                 server=server)
+    elif action == "extend":
+        line = t("{by} extended the test of {operation} on {server} until {when}.", x.language, by=x.by,
+                 operation=x.operation, server=server, when=x.when(x.get("until"), "t"))
+    elif action == "stop":
+        line = t("{by} ended the test of {operation} on {server}.", x.language, by=x.by, operation=x.operation,
+                 server=server)
+    else:
+        how = {"time": t("its time was up", x.language), "window": t("an operation is about to begin", x.language),
+               "cancelled": t("the operation was cancelled", x.language),
+               "archived": t("the server was archived", x.language),
+               "replaced": t("the server was started with another profile", x.language)}
+        line = t("The test of {operation} on {server} ended: {how}.", x.language, operation=x.operation, server=server,
+                 how=how.get(str(x.get("how")), x.text(x.get("how"))))
+    if x.get("players"):
+        line += " " + t(("{count} player was connected.", "{count} players were connected."), x.language,
+                        count=int(x["players"]))
+    return [line]
+
+
+def _test_failed(x: _Line) -> list[str]:
+    return [t("The test of {operation} on {server} did not start for {by}: {reason}", x.language, by=x.by,
+              operation=x.operation, server=x.text(x.get("server")), reason=x.text(x.get("reason")))]
+
+
 # ---------------------------------------------------------------- the ORBAT and sign-ups
 
 
@@ -423,6 +456,7 @@ WORDINGS: dict[str, Callable[[_Line], list[str]]] = {
     "operation.withdrawn": _simple("withdrawn"), "operation.cancelled": _cancelled, "operation.deleted": _deleted,
     "operation.ended": _ended, "operation.extended": _extended, "operation.profile_build": _simple("profile_build"),
     "operation.server": _server, "operation.server_failed": _server_failed,
+    "operation.test": _test, "operation.test_failed": _test_failed,
     "operation.profile_built": _simple("profile_built"), "operation.signup_opened": _simple("signup_opened"),
     "operation.signup_closed": _simple("signup_closed"), "operation.requirements_missed": _requirements_missed,
     "orbat.set": _orbat_set, "orbat.cleared": _orbat_cleared, "slot.took": _took, "slot.left": _left,

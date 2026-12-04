@@ -85,6 +85,22 @@ def test_the_operations_server_by_hand():
         "The server of **Zeus night** (<#55>) did not start for <@11>: No profile is assigned"
 
 
+def test_a_test_before_the_window():
+    until = "2026-12-05T20:00:00+00:00"
+    assert line("operation.test", by=ANNA, action="start", server="Spare", port=2402, until=until) == \
+        "<@11> started a test of **Zeus night** (<#55>) on Spare, until <t:1796500800:t>."
+    assert line("operation.test", by=ANNA, action="extend", server="Spare", until=until) == \
+        "<@11> extended the test of **Zeus night** (<#55>) on Spare until <t:1796500800:t>."
+    assert line("operation.test", by=MM, action="restart", server="Spare", players=2) == \
+        "@mm restarted the test of **Zeus night** (<#55>) on Spare. 2 players were connected."
+    assert line("operation.test", by=ANNA, action="stop", server="Spare") == \
+        "<@11> ended the test of **Zeus night** (<#55>) on Spare."
+    assert line("operation.test", "pl", by=None, action="end", server="Spare", how="window") == \
+        "Test operacji **Zeus night** (<#55>) na serwerze Spare się skończył: zaraz zaczyna się operacja."
+    assert line("operation.test_failed", by=ANNA, action="start", server="Spare", reason="No such folder") == \
+        "The test of **Zeus night** (<#55>) on Spare did not start for <@11>: No such folder"
+
+
 def test_lines_removed_from_the_attendance():
     assert line("attendance.removed", by=MM, persons=[ANNA], players=["*Who*"]) == \
         "@mm removed from the attendance of **Zeus night** (<#55>): <@11>, \\*Who\\*."
@@ -107,7 +123,8 @@ def test_every_event_of_the_supervisor_is_worded():
         "operation.file", "operation.mission", "operation.published", "operation.submitted", "operation.withdrawn",
         "operation.cancelled", "operation.deleted", "operation.ended", "operation.extended", "operation.profile_build",
         "operation.profile_built", "operation.signup_opened", "operation.signup_closed",
-        "operation.requirements_missed", "operation.server", "operation.server_failed", "orbat.set", "orbat.cleared",
+        "operation.requirements_missed", "operation.server", "operation.server_failed", "operation.test",
+        "operation.test_failed", "orbat.set", "orbat.cleared",
         "slot.took", "slot.left", "signup.answered", "offer.made", "offer.declined", "offer.expired", "slot.locked",
         "slot.assigned", "slot.removed", "slot.guest", "slot.guests", "signup.placed", "signup.freed", "attendance.corrected", "attendance.removed",
         "attendance.confirmed", "attendance.rated", "link.removed", "account.renamed"}

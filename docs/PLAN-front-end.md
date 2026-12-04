@@ -766,6 +766,14 @@ Asked by the owner (grilled 2026-12-03); the decisions and steps are in the supe
   (`render.typed_name`: escaped, never a mention). `render.ours` stays what members sign up for. An older supervisor
   sends no `guest_name`, and those squads are not listed then. Not queued while the supervisor is down, like the other
   slot tools.
+- **Step 7, a test before the window (2026-12-04):** the panel's *Test* (a button of its own, not in *Server*, which is
+  the window's) is there when `my.actions` has `test`: before the quiet period, once the server profile is built. It
+  shows the test that runs (`test_text`: the server, the end, how to join) with the persistent `TestAction` buttons
+  *Restart*, *Extend* and *End*, else *Start test*. `operation_test` (`POST /api/operations/{id}/test`, act-as) is not
+  queued. The password is only in the answer read in the organiser's name, shown to them alone: the feed's `test` has
+  none, so the bot stores none. When no server is free the answer says why for each (`no_test_server`). The staff log
+  words `operation.test` and `operation.test_failed`. An older supervisor never offers `test`, so no capability is
+  asked for.
 - **The archive's order (2026-12-04):** in an archive category the newest operation is at the top (`order.py`,
   `archive=True`), and a channel that isn't an operation's is under them. The events category keeps the soonest first.
   The archive categories that exist are put in order at the bot's next start.

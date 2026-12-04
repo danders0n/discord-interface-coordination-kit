@@ -106,7 +106,8 @@ exactly the settings.
   `If-Match` and *Reopen* on `stale`; `MapPicker`: zeus / training's map from `meta.zeus_maps`, in place of a preset
   and a mission; the panel's *Server* in the window: `server_view`, the persistent `ServerAction`
   `operation:server:<op>:<action>`, `control_server()` asking on `players_on` with `ConfirmServer`; the supervisor
-  never starts an operation's server), `files.py` (the preset and mission uploads shared by the commands and the
+  never starts an operation's server; *Test* before it: `test_view`, `TestAction` `operation:test:<op>:<action>`, the
+  password only in the private answer), `files.py` (the preset and mission uploads shared by the commands and the
   panel's *Preset* / *Mission* modals with a `FileUpload` field), `orbat_ui.py` (`OrbatTools`, `TemplateTools`, `SlotTools`), `cog.py`
   (`/operation preset | image | mission`, `/operations`).
 - `app/channel/`: `render.py` (pure: the operation JSON -> `Message`s keyed `info` (embed), the OPORD paragraphs

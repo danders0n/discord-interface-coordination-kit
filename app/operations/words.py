@@ -57,6 +57,14 @@ def refusal(code: str | None, body: Any, locale: Any) -> str | None:
     if code == "start_failed":
         return t("The server did not start: {reason}", locale,
                  reason=str(body.get("detail") or "?").removeprefix("The server did not start: ")[:500])
+    if code == "no_test_server":
+        why = {"archived": t("archived", locale), "protected": t("protected", locale),
+               "test": t("another test runs there", locale), "changing": t("starting or stopping", locale),
+               "players": t("players are connected", locale),
+               "window": t("an operation is about to begin there", locale)}
+        servers = [s for s in body.get("servers") or [] if isinstance(s, dict)][:20]
+        return t("No server is free for a test:", locale) + "".join(
+            f"\n- {s.get('name') or s.get('slug')}: {why.get(str(s.get('code')), s.get('reason') or '?')}" for s in servers)
     if code == "too_many_names":
         return t("{names} names for {slots} slots: write the squad's slots in the ORBAT first.", locale,
                  names=body.get("names") or "?", slots=body.get("slots") or "?")
@@ -120,6 +128,14 @@ def refusal(code: str | None, body: Any, locale: Any) -> str | None:
                            locale),
         "no_server": t("This operation has no server of ours.", locale),
         "busy": t("The server is starting or stopping: try again in a moment.", locale),
+        # a test before the window (docs/PLAN-front-end.md, *Operation tweaks V*)
+        "test_too_late": t("The operation is about to begin or under way: a test is possible only before that.", locale),
+        "test_not_released": t("The operation can be tested after it was published: its files aren't on the server yet.",
+                               locale),
+        "test_not_built": t("The server profile isn't ready yet: try again in a few minutes.", locale),
+        "test_running": t("A test of this operation runs already: open the panel again.", locale),
+        "no_test": t("No test of this operation runs.", locale),
+        "test_limit": t("The test can't be longer: an operation needs the server after it.", locale),
         # attendance, ratings, erasure
         "not_started": t("The operation hasn't started yet: cancel it instead.", locale),
         "no_report": t("There is no attendance report yet.", locale),

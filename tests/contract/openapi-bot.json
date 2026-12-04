@@ -2640,6 +2640,12 @@
             "title": "Requests",
             "type": "array"
           },
+          "resources": {
+            "default": false,
+            "description": "It has resource samples the caller may read (`GET .../resources`)",
+            "title": "Resources",
+            "type": "boolean"
+          },
           "revision": {
             "description": "Organiser edits; send it as If-Match",
             "title": "Revision",
@@ -2735,6 +2741,17 @@
             "title": "Status",
             "type": "string"
           },
+          "test": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperationTestOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A test that runs now; null also for those who can't edit the operation"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -2817,6 +2834,7 @@
           "profile",
           "window",
           "join",
+          "test",
           "frozen",
           "channel_name",
           "discord",
@@ -3871,6 +3889,17 @@
             "title": "Status",
             "type": "string"
           },
+          "test": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperationTestOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A test that runs now; null also for those who can't edit the operation"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -3953,6 +3982,7 @@
           "profile",
           "window",
           "join",
+          "test",
           "frozen",
           "channel_name",
           "discord",
@@ -3968,6 +3998,103 @@
           "opord"
         ],
         "title": "OperationSummary",
+        "type": "object"
+      },
+      "OperationTestOut": {
+        "description": "The operation's test before its window, for its organisers and staff. A program has no address and password; the\nbot has them when it reads the operation in an organiser's name.",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "ends_at": {
+            "title": "Ends At",
+            "type": "string"
+          },
+          "own_server": {
+            "description": "False: the operation's own server was busy, this is one of `operations.test_servers`",
+            "title": "Own Server",
+            "type": "boolean"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The game password; empty: none",
+            "title": "Password"
+          },
+          "port": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Port"
+          },
+          "server": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServerRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "state": {
+            "description": "stopped | starting | running | stopping",
+            "title": "State",
+            "type": "string"
+          },
+          "steam_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "While it runs: opens the game on the server, with the password",
+            "title": "Steam Url"
+          }
+        },
+        "required": [
+          "server",
+          "own_server",
+          "state",
+          "by",
+          "started_at",
+          "ends_at",
+          "address",
+          "port",
+          "password",
+          "steam_url"
+        ],
+        "title": "OperationTestOut",
         "type": "object"
       },
       "OperationsMeta": {
@@ -5330,6 +5457,12 @@
             "title": "Requests",
             "type": "array"
           },
+          "resources": {
+            "default": false,
+            "description": "It has resource samples the caller may read (`GET .../resources`)",
+            "title": "Resources",
+            "type": "boolean"
+          },
           "revision": {
             "description": "Organiser edits; send it as If-Match",
             "title": "Revision",
@@ -5425,6 +5558,17 @@
             "title": "Status",
             "type": "string"
           },
+          "test": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperationTestOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A test that runs now; null also for those who can't edit the operation"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -5507,6 +5651,7 @@
           "profile",
           "window",
           "join",
+          "test",
           "frozen",
           "channel_name",
           "discord",
@@ -6070,6 +6215,31 @@
           }
         },
         "title": "TemplatePatch",
+        "type": "object"
+      },
+      "TestIn": {
+        "properties": {
+          "action": {
+            "enum": [
+              "start",
+              "restart",
+              "extend",
+              "stop"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "confirm": {
+            "default": false,
+            "description": "restart / stop with players connected (else 409 players_on with players)",
+            "title": "Confirm",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "TestIn",
         "type": "object"
       },
       "ValidationError": {
@@ -8386,7 +8556,7 @@
     },
     "/api/operations/{op_id}": {
       "delete": {
-        "description": "Only a draft that was never published (its organisers or Manage operations); it leaves a tombstone in the\nfeed. A published operation is cancelled instead.",
+        "description": "Only a draft that was never published (its organisers or Manage operations); it leaves a tombstone in the\nfeed. A published operation is cancelled instead. (A test of it ends a moment later.)",
         "operationId": "delete_operation_api_operations__op_id__delete",
         "parameters": [
           {
@@ -11054,6 +11224,71 @@
           }
         ],
         "summary": "Submit",
+        "tags": [
+          "operations"
+        ],
+        "x-act-as": true
+      }
+    },
+    "/api/operations/{op_id}/test": {
+      "post": {
+        "description": "Test the operation before its window (its organisers, or Manage operations): its event profile runs on its own\nserver, or on the first free one of `operations.test_servers`, for `operations.test_minutes`. It ends by itself then,\nor when a quiet period begins on that server; a server that ran before starts again with its own profile. `extend`\nadds the time again. Codes: test_too_late, test_not_released, test_not_built, no_test_server (with `servers`: why each\nis busy), test_running, no_test, test_limit, no_server, players_on (with `players`), busy, start_failed.",
+        "operationId": "control_test_api_operations__op_id__test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "op_id",
+            "required": true,
+            "schema": {
+              "title": "Op Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Bearer": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Control Test",
         "tags": [
           "operations"
         ],

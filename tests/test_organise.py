@@ -341,6 +341,59 @@ async def test_the_organisers_start_and_stop_the_server_in_the_window(organise, 
     assert said(stranger) == "You don't have the permission for this."
 
 
+async def test_the_organisers_test_the_operation_before_its_window(organise, guild, fake, clock):
+    """The panel's *Test* once the server profile is built: the server it gets, how to join (only in the private
+    answer), Extend, players on, the end; the reasons when no server is free."""
+    op = fake.operation("Raid", author_person_id=1, assembly=clock.now + timedelta(days=2))
+    opened = acting(organise, guild, 1)
+    await press(PanelButton(op["id"]), opened)
+    assert "test" not in [c.split(":")[-1] for c in controls(opened.replies[-1].kwargs["view"])]  # (not built yet)
+    fake.operations[op["id"]]["profile_built"] = True
+    pressed = await panel_press(organise, guild, 1, op["id"], "test")
+    assert said(pressed).startswith("Try the mission and the mods on a server")
+    assert list(controls(pressed.replies[-1].kwargs["view"])) == [f"operation:test:{op['id']}:start"]
+
+    fake.busy_servers = {"event": "players", "spare": "window"}
+    none = acting(organise, guild, 1)
+    await press(ui.TestAction(op["id"], "start"), none)
+    assert said(none) == ("No server is free for a test:\n- Event: players are connected\n"
+                          "- Spare: an operation is about to begin there")
+    fake.busy_servers = {"event": "players"}
+    started = acting(organise, guild, 1)
+    await press(ui.TestAction(op["id"], "start"), started)
+    ends = int((clock.now + timedelta(hours=1)).timestamp())
+    assert said(started) == (f"🟡 The test is starting on Spare\nIt ends at <t:{ends}:t> (<t:{ends}:R>).\n"
+                             "Event is busy, so the test runs on another server.\n"
+                             "Address: `play.test:2402`\nPassword: ``se`cret``")
+    assert list(controls(started.replies[-1].kwargs["view"])) == [f"operation:test:{op['id']}:extend"]  # (starting)
+    assert ("POST", "/api/operations/{op_id}/test", "1") in fake.acted
+    await run(organise)
+    stored = await row(organise, op["id"])
+    assert "se`cret" not in str(vars(stored)) and "play.test" not in str(vars(stored))  # (the feed has no password)
+
+    fake.operations[op["id"]]["test"]["state"] = "running"
+    fake.operations[op["id"]]["players"] = 4
+    pressed = await panel_press(organise, guild, 1, op["id"], "test")
+    assert said(pressed).startswith("🟢 The test runs on Spare")
+    assert list(controls(pressed.replies[-1].kwargs["view"])) == [
+        f"operation:test:{op['id']}:{action}" for action in ("restart", "extend", "stop")]
+    longer = acting(organise, guild, 1)
+    await press(ui.TestAction(op["id"], "extend"), longer)
+    assert f"<t:{ends + 3600}:t>" in said(longer)
+    stop = acting(organise, guild, 1)
+    await press(ui.TestAction(op["id"], "stop"), stop)
+    assert said(stop) == "4 players are on the server. Stop it anyway?" and fake.operations[op["id"]]["test"]
+    sure = acting(organise, guild, 1)
+    await stop.replies[-1].kwargs["view"]._go(sure)
+    assert sure.original_edits[-1]["content"] == "The test ended." and fake.operations[op["id"]]["test"] is None
+    late = acting(organise, guild, 1)
+    await press(ui.TestAction(op["id"], "extend"), late)
+    assert said(late) == "No test of this operation runs."
+    stranger = acting(organise, guild, 3)
+    await press(ui.TestAction(op["id"], "start"), stranger)
+    assert said(stranger) == "That no longer exists."  # (a draft is not shown to others)
+
+
 async def test_the_organisers_hear_at_the_assembly_when_the_server_is_still_stopped(organise, guild, fake, clock):
     """At the assembly the organisers are pinged in the thread with *Start server* if the server is still stopped;
     not when it runs, nor after the start."""

@@ -139,6 +139,7 @@ class State:
     api_level: int = 2
     timezone: str = "CET"
     public_base: str = "https://app.test/"  # the app's public address; "": no join pages
+    busy_servers: dict[str, str] = field(default_factory=dict)  # slug -> why it is not free for a test
     utc_offset: str | None = None  # None: the system info has none (the bot then can't compare)
     bot_permissions: list[str] = field(default_factory=lambda: ["integration.act_as"])
     heartbeats: list[dict[str, Any]] = field(default_factory=list)
@@ -680,6 +681,16 @@ class State:
             return None
         return {"state": "running" if op.get("server_running") else "stopped", "profile": True}
 
+    def test_out(self, op: dict[str, Any], person: dict[str, Any] | None) -> dict[str, Any] | None:
+        """``test``: for its organisers, with the password only when it is read in their name."""
+        test = op.get("test")
+        if not test or (person is not None and not self.organises(op, person)):
+            return None
+        return {"server": dict(test["server"]), "own_server": test["server"]["slug"] == "event", "state": test["state"],
+                "by": test["by"], "started_at": iso(test["started_at"]), "ends_at": iso(test["ends_at"]), "port": 2402,
+                "address": "play.test" if person is not None else None,
+                "password": "se`cret" if person is not None else None, "steam_url": None}
+
     def join(self, op: dict[str, Any]) -> dict[str, Any] | None:
         """``join`` as a program reads it: the page's address only, while the server runs the operation."""
         if (self.server_state(op) or {}).get("state") != "running" or not self.public_base:
@@ -687,10 +698,20 @@ class State:
         return {"address": None, "port": None, "password": None, "steam_url": None,
                 "page_url": f"{self.public_base}join#op-{op['id']}/{op['id']:032x}"}
 
+    def testable(self, op: dict[str, Any]) -> str | None:
+        """Why a test of it can't start now, or None (its event profile is built when a preset or a mission is there)."""
+        if op["kind"] == "guest" or op["status"] not in ("draft", "pending", "published"):
+            return "closed"
+        if self.now >= op["assembly_at"] - timedelta(minutes=75):
+            return "test_too_late"
+        return None if op.get("profile_built") else "test_not_built"
+
     def actions(self, op: dict[str, Any], person: dict[str, Any]) -> list[str]:
         out, organiser = [], self.organises(op, person)
         if organiser and self.window_active(op):
             out.append("server")
+        if organiser and self.testable(op) is None:
+            out.append("test")
         if op["status"] in ("draft", "published") and organiser:
             out += ["edit", "opord", "files"] + (["map"] if op["kind"] in COMING else ["preset", "mission"]) + ["profile"]
             out += ["orbat", "slots"] if op["kind"] not in COMING else ["slots"]
@@ -739,7 +760,7 @@ class State:
                                        "ends_at": iso(ends + timedelta(minutes=30)),
                                        "state": "active" if self.window_active(op) else "planned",
                                        "server_state": self.server_state(op)},
-            "join": self.join(op),
+            "join": self.join(op), "test": self.test_out(op, person),
             "frozen": False, "channel_name": self.channel_name(op), "discord": dict(op["discord"]),
             "cancel_reason": op["cancel_reason"], "revision": op["revision"], "change_seq": op["change_seq"],
             "changed_by": op["changed_by"], "changed_fields": list(op["changed_fields"]),
@@ -1807,6 +1828,40 @@ def make_app(state: State | None = None) -> web.Application:
         state._touch(op, _actor(request), ["server"], f"server_{action}", revision=False)
         return _reply(op, request)
 
+    async def operation_test(request: web.Request) -> web.Response:
+        """A test before the window (the real ``Testing.control``): on its own server, or on ``spare`` when that is
+        busy (``busy_servers``: slug -> code)."""
+        op = _organised(request)
+        if isinstance(op, web.Response):
+            return op
+        body = await request.json()
+        action, test = body["action"], op.get("test")
+        if action == "start":
+            if test:
+                return _refuse("test_running", f"A test of OP-{op['id']} runs already")
+            if code := state.testable(op):
+                return _refuse(code, f"OP-{op['id']} can't be tested now")
+            servers = [{"id": 2, "slug": "event", "name": "Event"}, {"id": 3, "slug": "spare", "name": "Spare"}]
+            free = next((s for s in servers if s["slug"] not in state.busy_servers), None)
+            if free is None:
+                return _refuse("no_test_server", "No server is free for a test", servers=[
+                    {"slug": s["slug"], "name": s["name"], "code": state.busy_servers[s["slug"]], "reason": "busy"}
+                    for s in servers])
+            op["test"] = {"server": free, "state": "starting", "by": _actor(request), "started_at": state.now,
+                          "ends_at": state.now + timedelta(hours=1)}
+        elif not test:
+            return _refuse("no_test", f"No test of OP-{op['id']} runs")
+        elif action == "extend":
+            test["ends_at"] += timedelta(hours=1)
+        elif op.get("players") and not body.get("confirm"):
+            return _refuse("players_on", f"{op['players']} players are connected", players=op["players"])
+        elif action == "restart":
+            test["state"] = "starting"
+        else:
+            op["test"] = None
+        state._touch(op, _actor(request), ["test"], f"test_{action}", revision=False)
+        return _reply(op, request)
+
     async def correct_attendance(request: web.Request) -> web.Response:
         op = _organised(request)
         if isinstance(op, web.Response):
@@ -2052,6 +2107,7 @@ def make_app(state: State | None = None) -> web.Application:
     add.add_post("/api/operations/{op_id:\\d+}/withdraw", withdraw)
     add.add_post("/api/operations/{op_id:\\d+}/end", end_operation)
     add.add_post("/api/operations/{op_id:\\d+}/server", operation_server)
+    add.add_post("/api/operations/{op_id:\\d+}/test", operation_test)
     add.add_put("/api/operations/{op_id:\\d+}/attendance", correct_attendance)
     add.add_post("/api/operations/{op_id:\\d+}/attendance/remove", remove_attendance)
     add.add_put("/api/operations/{op_id:\\d+}/rating", rate)

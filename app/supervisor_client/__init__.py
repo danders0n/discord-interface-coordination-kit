@@ -20,6 +20,7 @@ TIMEOUT = aiohttp.ClientTimeout(total=30)
 UPLOAD_TIMEOUT = aiohttp.ClientTimeout(total=600)  # a mission of a few hundred MB, on the same machine
 SERVER_TIMEOUT = aiohttp.ClientTimeout(total=180)  # an operation's server: a graceful stop, then a start
 SERVER_ACTIONS = ("start", "stop", "restart")
+TEST_ACTIONS = ("start", "restart", "extend", "stop")
 # The stream sends a keep-alive every 15 s: a minute of silence means the connection is dead.
 STREAM_TIMEOUT = aiohttp.ClientTimeout(total=None, sock_connect=30, sock_read=60)
 ACT_AS_HEADER = "X-Act-As"
@@ -447,6 +448,14 @@ class SupervisorClient:
         ``confirm``. Not queued: it is wanted now or not at all."""
         assert action in SERVER_ACTIONS
         return await self.request("POST", f"/api/operations/{int(op_id)}/server", act_as=act_as,
+                                  json={"action": action, "confirm": confirm}, timeout=SERVER_TIMEOUT)
+
+    async def operation_test(self, act_as: int, op_id: int, action: str, confirm: bool = False) -> dict[str, Any]:
+        """Test the operation before its window (``start``, ``restart``, ``extend``, ``stop``): its event profile on its
+        own server, or on a free one of the supervisor's list (409 ``no_test_server`` with why each ``servers`` entry is
+        busy). Players: as :meth:`operation_server`. Not queued either."""
+        assert action in TEST_ACTIONS
+        return await self.request("POST", f"/api/operations/{int(op_id)}/test", act_as=act_as,
                                   json={"action": action, "confirm": confirm}, timeout=SERVER_TIMEOUT)
 
     async def correct_attendance(self, act_as: int, op_id: int, person_ids: list[int], status: str) -> dict[str, Any]:
