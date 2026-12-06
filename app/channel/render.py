@@ -5,9 +5,10 @@ Pure functions: an operation and a :class:`Context` in, :class:`Message` payload
 ``info`` (an embed), the OPORD's paragraphs (``situation``, ``mission``, ``execution``, ``sustainment``, ``command``;
 each its own message, continued in ``<paragraph>:1`` ... past Discord's 2000 characters; the banner and the map go
 with the first), ``preset`` (the launcher file), then ``orbat:0`` ... (the ORBAT, or a Zeus or training operation's
-Coming list; the sign-up buttons go on the last, see ``app.signup.ui``), ``report`` (the attendance, once the
-supervisor has it, with *Rate* and *Edit attendance*, see ``app.attendance.ui``), and the link to the discussion
-thread last (Discord's own "started a thread" card while it is still last, see ``sync``).
+Coming list; the sign-up buttons go on the last, see ``app.signup.ui``), the link to the discussion thread
+(Discord's own "started a thread" card while nothing new goes before it, see ``sync``), and below it ``report`` (the
+attendance after the mission, once the supervisor has it, with *Rate* and *Edit attendance*, see
+``app.attendance.ui``).
 The paragraphs are the organisers' Markdown, shown as Discord renders it; an unwritten one is left out. Everything is
 in the public language; mentions are sent without pinging, and edits never ping."""
 
@@ -560,11 +561,11 @@ def messages(op: dict[str, Any], ctx: Context) -> dict[str, Message]:
             text += "\n" + t("Without the DLC: {file}", ctx.language, file=plain(compat.name))
         found["preset"] = Message(content=text, files=attached)
     found |= signup_messages(op, ctx)
-    drawn = report(op, ctx)
-    if drawn is not None:
-        found["report"] = drawn
     if ctx.thread_id:
         found["discussion"] = Message(content=f"💬 <#{ctx.thread_id}>")
+    drawn = report(op, ctx)
+    if drawn is not None:  # (below the discussion link: posted after the mission, the link stays)
+        found["report"] = drawn
     return found
 
 

@@ -584,6 +584,227 @@
         "title": "Climate",
         "type": "object"
       },
+      "CommandSlot": {
+        "description": "The command slot an organiser chose, by name (`n`: its number among slots of the same names), the slot that\nmatches it now (`slot_id` null: the ORBAT lost it) and its holder.",
+        "properties": {
+          "holder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "slot": {
+            "title": "Slot",
+            "type": "string"
+          },
+          "slot_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Id"
+          },
+          "squad": {
+            "title": "Squad",
+            "type": "string"
+          }
+        },
+        "required": [
+          "squad",
+          "slot",
+          "n",
+          "slot_id",
+          "holder"
+        ],
+        "title": "CommandSlot",
+        "type": "object"
+      },
+      "CommsLine": {
+        "description": "One net of an element or a station, with what to set on the radio.",
+        "properties": {
+          "color": {
+            "title": "Color",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "net": {
+            "title": "Net",
+            "type": "string"
+          },
+          "slots": {
+            "default": [],
+            "description": "The element's slots whose radios are on this net (radios per slot)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Slots",
+            "type": "array"
+          },
+          "tunings": {
+            "items": {
+              "$ref": "#/components/schemas/CommsTuning"
+            },
+            "title": "Tunings",
+            "type": "array"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "who": {
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "net",
+          "name",
+          "color",
+          "who",
+          "type",
+          "tunings"
+        ],
+        "title": "CommsLine",
+        "type": "object"
+      },
+      "CommsSlotNet": {
+        "properties": {
+          "color": {
+            "title": "Color",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "net": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The net it is on now; null: none (no net of that element)",
+            "title": "Net"
+          },
+          "ref": {
+            "description": "The net as the kit or the slot names it: a net id, @element or @parent",
+            "title": "Ref",
+            "type": "string"
+          },
+          "text": {
+            "description": "The tuning in English",
+            "title": "Text",
+            "type": "string"
+          },
+          "tuning": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The net's tuning for this radio; null: none",
+            "title": "Tuning"
+          }
+        },
+        "required": [
+          "ref",
+          "net",
+          "name",
+          "color",
+          "tuning",
+          "text"
+        ],
+        "title": "CommsSlotNet",
+        "type": "object"
+      },
+      "CommsSlotRadio": {
+        "properties": {
+          "nets": {
+            "items": {
+              "$ref": "#/components/schemas/CommsSlotNet"
+            },
+            "title": "Nets",
+            "type": "array"
+          },
+          "radio": {
+            "description": "The radio's label",
+            "title": "Radio",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "radio",
+          "nets"
+        ],
+        "title": "CommsSlotRadio",
+        "type": "object"
+      },
+      "CommsTuning": {
+        "properties": {
+          "radio": {
+            "description": "The radio's label",
+            "title": "Radio",
+            "type": "string"
+          },
+          "text": {
+            "description": "The same in English: block 1, channel 3 | channel 3 | 46.250 MHz",
+            "title": "Text",
+            "type": "string"
+          },
+          "tuning": {
+            "additionalProperties": true,
+            "description": "{bank, channel} | {channel} | {mhz}",
+            "title": "Tuning",
+            "type": "object"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "radio",
+          "tuning",
+          "text"
+        ],
+        "title": "CommsTuning",
+        "type": "object"
+      },
       "CopyIn": {
         "properties": {
           "assembly_at": {
@@ -2076,6 +2297,48 @@
             ],
             "title": "Attendance"
           },
+          "commander": {
+            "default": false,
+            "description": "The caller holds the command slot: may change the communications plan",
+            "title": "Commander",
+            "type": "boolean"
+          },
+          "comms_callsign": {
+            "default": "",
+            "description": "Their element's callsign in the communications plan",
+            "title": "Comms Callsign",
+            "type": "string"
+          },
+          "comms_element": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The squad of the caller's slot: their element in the communications plan",
+            "title": "Comms Element"
+          },
+          "comms_lines": {
+            "default": [],
+            "description": "Their element's nets in the communications plan, with what to set on which radio (the console only)",
+            "items": {
+              "$ref": "#/components/schemas/CommsLine"
+            },
+            "title": "Comms Lines",
+            "type": "array"
+          },
+          "comms_radios": {
+            "default": [],
+            "description": "The radios of their slot in the communications plan (the console only)",
+            "items": {
+              "$ref": "#/components/schemas/CommsSlotRadio"
+            },
+            "title": "Comms Radios",
+            "type": "array"
+          },
           "offers": {
             "default": [],
             "description": "Open offers of a slot to the caller",
@@ -2375,6 +2638,29 @@
               }
             ],
             "title": "Climate Role Id"
+          },
+          "command_slot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CommandSlot"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: none chosen (or a zeus / training operation)"
+          },
+          "comms": {
+            "default": false,
+            "description": "It has a communications plan (`GET /api/operations/{id}/comms`)",
+            "title": "Comms",
+            "type": "boolean"
+          },
+          "comms_warnings": {
+            "default": 0,
+            "description": "How many warnings its communications plan has (0: none, or no plan)",
+            "title": "Comms Warnings",
+            "type": "integer"
           },
           "created_at": {
             "anyOf": [
@@ -3588,6 +3874,23 @@
             ],
             "title": "Climate Role Id"
           },
+          "command_slot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CommandSlot"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: none chosen (or a zeus / training operation)"
+          },
+          "comms": {
+            "default": false,
+            "description": "It has a communications plan (`GET /api/operations/{id}/comms`)",
+            "title": "Comms",
+            "type": "boolean"
+          },
           "created_at": {
             "anyOf": [
               {
@@ -4320,6 +4623,18 @@
       },
       "OrbatIn": {
         "properties": {
+          "template_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the template the text comes from: its communications plan goes along when the operation has none",
+            "title": "Template Id"
+          },
           "text": {
             "description": "'# Squad < Parent {type size}' lines, then slots: 'Name [Role] xN', '!' closes one",
             "maxLength": 4000,
@@ -4335,6 +4650,12 @@
       },
       "OrbatTemplate": {
         "properties": {
+          "comms": {
+            "default": false,
+            "description": "It keeps a communications plan: an operation whose ORBAT is made from it (`template_id`) gets the plan when it has none",
+            "title": "Comms",
+            "type": "boolean"
+          },
           "created_at": {
             "anyOf": [
               {
@@ -5186,6 +5507,29 @@
               }
             ],
             "title": "Climate Role Id"
+          },
+          "command_slot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CommandSlot"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: none chosen (or a zeus / training operation)"
+          },
+          "comms": {
+            "default": false,
+            "description": "It has a communications plan (`GET /api/operations/{id}/comms`)",
+            "title": "Comms",
+            "type": "boolean"
+          },
+          "comms_warnings": {
+            "default": 0,
+            "description": "How many warnings its communications plan has (0: none, or no plan)",
+            "title": "Comms Warnings",
+            "type": "integer"
           },
           "created_at": {
             "anyOf": [
@@ -6165,6 +6509,18 @@
       },
       "TemplateIn": {
         "properties": {
+          "comms_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "an operation whose communications plan the template keeps",
+            "title": "Comms From"
+          },
           "name": {
             "maxLength": 100,
             "minLength": 1,
@@ -8392,7 +8748,7 @@
         "x-act-as": true
       },
       "post": {
-        "description": "Save an ORBAT as a template (checked like an ORBAT, 422 code bad_orbat with ``problems``). A name that\nexists is overwritten when the caller may change that template, else 409 (code name_taken).",
+        "description": "Save an ORBAT as a template (checked like an ORBAT, 422 code bad_orbat with ``problems``), with the\ncommunications plan of the operation ``comms_from`` when it has one. A name that exists is overwritten when the\ncaller may change that template, else 409 (code name_taken).",
         "operationId": "save_template_api_operations_templates_post",
         "requestBody": {
           "content": {
@@ -10035,7 +10391,7 @@
         "x-act-as": true
       },
       "put": {
-        "description": "Replace the ORBAT (organisers; not zeus / training). Every problem is named by line (422, code bad_orbat,\n``problems``). Holders keep the slot that matches by squad, name and position among same-named slots; the\nothers go to the top of the reserve list (``outcome.displaced``).",
+        "description": "Replace the ORBAT (organisers; not zeus / training). Every problem is named by line (422, code bad_orbat,\n``problems``). Holders keep the slot that matches by squad, name and position among same-named slots; the\nothers go to the top of the reserve list (``outcome.displaced``). ``template_id``: the template's communications\nplan goes along when the operation has none.",
         "operationId": "set_orbat_api_operations__op_id__orbat_put",
         "parameters": [
           {

@@ -1,15 +1,17 @@
 """Keeping the channel's messages in order (docs/PLAN.md, *Event channel*, *Order kept*).
 
 The bot stores every message id by key and edits in place. A continuation follows its first message
-(``situation:1`` after ``situation``, ``orbat:1`` after ``orbat:0``); the report and the discussion link come last. A
-message that must go *before* messages already posted (a preset added after the ORBAT, an OPORD paragraph written
-later, a new ORBAT continuation before the discussion link) is the one case that re-posts: everything after it is
-deleted and posted again. A message someone deleted by hand is treated the same way: it and everything after it are
-posted again, so the order holds.
+(``situation:1`` after ``situation``, ``orbat:1`` after ``orbat:0``); then the discussion link, and after it the
+attendance report (what comes after the mission goes below the link, which stays where it is). A message that must go
+*before* messages already posted (a preset added after the ORBAT, an OPORD paragraph written later, a new ORBAT
+continuation before the discussion link) is the one case that re-posts: everything after it is deleted and posted
+again. A message someone deleted by hand is treated the same way: it and everything after it are posted again, so
+the order holds.
 
-The thread is made after the other messages, so Discord's own "started a thread" card is last; stored as ``card``,
-it stands in for the discussion link (decided 2026-11-02). Discord can't post that card again, so once a message
-must go after it (a late preset, an ORBAT continuation, the report), the card is deleted and the link is posted.
+The thread is made after the other messages, so Discord's own "started a thread" card follows them; stored as
+``card``, it stands in for the discussion link (decided 2026-11-02). Discord can't post that card again, so once a
+message must go before it (a late preset, an ORBAT continuation), the card is deleted and the link is posted. The
+report goes after the card, which stays.
 
 A message is edited only when it changed: ``drawn`` holds each one's :func:`fingerprint` as last sent. Discord allows
 only so many edits to messages older than an hour (error 30046), and a redraw that edited every message every time
@@ -42,7 +44,7 @@ from app.channel.render import Message
 OPORD = {"situation": 10, "mission": 20, "execution": 30, "sustainment": 40, "command": 50}
 FIXED = {"info": 0, **OPORD, "preset": 100}
 PAGED = {**OPORD, "orbat": 1000}
-LAST = {"report": 100_000, "discussion": 200_000, "card": 200_000}  # the report comes once the ORBAT is final
+LAST = {"discussion": 100_000, "card": 100_000, "report": 200_000}  # the report: below the link, after the mission
 CARD, DISCUSSION = "card", "discussion"
 log = logging.getLogger(__name__)
 
@@ -152,8 +154,8 @@ async def _apply(channel: Any, stored: dict[str, int], drawn: dict[str, str], me
     for _attempt in range(2):
         wanted = dict(messages)
         if CARD in stored:
-            if DISCUSSION in wanted and all(key in stored for key in wanted if key != DISCUSSION):
-                del wanted[DISCUSSION]  # the card is still last: it is the link
+            if DISCUSSION in wanted and all(key in stored for key in wanted if order(key) < order(DISCUSSION)):
+                del wanted[DISCUSSION]  # nothing new goes before the card: it is the link (the report goes after it)
             else:
                 await _delete(channel, stored[CARD])
                 _forget(stored, drawn, CARD)

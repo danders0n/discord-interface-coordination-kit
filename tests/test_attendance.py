@@ -49,6 +49,24 @@ async def test_the_report_is_drawn_with_rate_and_edit(organise, guild, fake, clo
     assert any(note.startswith("Obecność na Ibis:") for note in organise.staff.drain())
 
 
+async def test_the_report_goes_below_the_thread_and_leaves_it_alone(organise, guild, fake, clock):
+    """What comes after the mission is added under the discussion: the thread's card is not deleted and posted again
+    as a link."""
+    op = fake.operation("Ibis", status="published", opord=OPORD, author_person_id=1)
+    fake.set_orbat(op["id"], ORBAT)
+    await run(organise)
+    before = await row(organise, op["id"])
+    channel = guild.get_channel(before.channel_id)
+    card = before.messages["card"]
+    at(clock, fake, op["start_at"] + timedelta(hours=4))
+    fake.report(op["id"], [(1, "attended")])
+    await run(organise)
+    drawn = await row(organise, op["id"])
+    assert drawn.messages["card"] == card and "discussion" not in drawn.messages
+    assert [m.id for m in channel.messages[-2:]] == [card, drawn.messages["report"]]
+    assert {k: v for k, v in drawn.messages.items() if k != "report"} == before.messages  # (nothing posted again)
+
+
 async def test_an_attendee_rates_and_the_report_shows_the_average(organise, guild, fake, clock):
     op = await reported(organise, fake, guild, clock)
     pressed = acting(organise, guild, 1)

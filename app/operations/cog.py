@@ -57,13 +57,8 @@ class OperationCog(commands.Cog):
                                 app_commands.Choice(name=app_commands.locale_str("Map"), value="map")])
     async def image(self, interaction: discord.Interaction, file: discord.Attachment, slot: str = "banner") -> None:
         op_id = await self._here(interaction)
-        if op_id is None:
-            return
-        if file.size > files.MAX_IMAGE:
-            await reply(interaction, t("That file is too large.", interaction.locale))
-            return
-        await files.upload(interaction, op_id, slot if slot in ("banner", "map") else "banner", file)
-        await reply(interaction, t("Saved.", interaction.locale))
+        if op_id is not None:
+            await files.set_images(interaction, op_id, {slot if slot in ("banner", "map") else "banner": file})
 
     @operation.command(name="mission", description="Set the operation's mission: upload a .pbo, or pick one on the "
                                                    "server")

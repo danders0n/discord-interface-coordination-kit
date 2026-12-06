@@ -108,7 +108,7 @@ exactly the settings.
   `operation:server:<op>:<action>`, `control_server()` asking on `players_on` with `ConfirmServer`; the supervisor
   never starts an operation's server; *Test* before it: `test_view`, `TestAction` `operation:test:<op>:<action>`, the
   password only in the private answer), `files.py` (the preset and mission uploads shared by the commands and the
-  panel's *Preset* / *Mission* modals with a `FileUpload` field), `orbat_ui.py` (`OrbatTools`, `TemplateTools`, `SlotTools`), `cog.py`
+  panel's *Preset* / *Mission* / *Images* modals with `FileUpload` fields; *Images* for every kind), `orbat_ui.py` (`OrbatTools`, `TemplateTools`, `SlotTools`), `cog.py`
   (`/operation preset | image | mission`, `/operations`).
 - `app/channel/`: `render.py` (pure: the operation JSON -> `Message`s keyed `info` (embed), the OPORD paragraphs
   `situation` ... `command` (each `[:N]`, split by `texts()` at 2000 characters), `preset`, `orbat:0` ... (the ORBAT,
@@ -116,7 +116,7 @@ exactly the settings.
   guest / hosted: `theirs()`) is drawn without holders and left out of the pickers, `ours()`; `phase(op, now)` is the
   sign-up state from the times, closing at `closes(op)`: a Zeus operation's `signup_closes_at`, else the start;
   `requirements_line()`: a Zeus operation's minimum to go ahead; `map_value()`: the map linked to its Steam Workshop
-  page; the info's *Server*: the operation's server, with `server_line()` (`window.server_state`) under it in the window), `discussion` (the thread link, last); `organisers(op)` gives the Discord ids; `op_kind` / `kind_name`:
+  page; the info's *Server*: the operation's server, with `server_line()` (`window.server_state`) under it in the window), `discussion` (the thread link), then `report` under it (after the mission; the link or card stays); `organisers(op)` gives the Discord ids; `op_kind` / `kind_name`:
   the kind in the language, a name the supervisor's admin chose as it is), `sync.py` (keeps them in order: edit in place only what changed, by `fingerprint` in `operation_channel.drawn`
   (Discord caps edits of old messages); `Pacer` spaces edits of messages older than an hour per channel, so Discord
   never answers 429; a deleted message's fingerprint is dropped so it is posted again; append /
@@ -125,8 +125,8 @@ exactly the settings.
   rest, then the operations by start, in an archive category the newest first; one bulk position request, only when
   the order differs), `service.py`
   (`OperationChannels`: `apply(op)` / `gone(id)` from the feed; a redraw converges on the operation: the channel, the
-  overwrites (organisers and `meta`'s staff roles), the messages, the thread at publishing (Discord's card last,
-  stored as `card`), the plumbing back, the announcement, the rename, the sign-up ping, the reminders, at the assembly the organisers'
+  overwrites (organisers and `meta`'s staff roles), the messages, the thread at publishing (Discord's card after the
+  sign-up, stored as `card`, kept when only the report follows), the plumbing back, the announcement, the rename, the sign-up ping, the reminders, at the assembly the organisers'
   *Start server* ping while the server is stopped (`SERVER_KIND`, read fresh), the archive by
   quarter; batched via `Redrawer`, `sorter` for the order; `refresh_all` after a restart; the sign-up buttons on the
   last ORBAT message; `ping()` in the thread (a draft: DMs); `by_channel()`; `watchers` hear `changed(op)` /
@@ -211,8 +211,8 @@ These rules span many features; read them before writing any handler.
   `attendance:`, `link:now`). Private pickers and the wizard live in memory for 15 minutes. Every `DynamicItem`'s
   `callback` carries `@answers` (`discord_util`): discord.py only logs what it raises and never calls
   `View.on_error`, so without it a refusal leaves the member unanswered (a test enforces it).
-- **The operation channel is a set of bot-owned messages** (info, the OPORD paragraphs, preset, ORBAT, report, the
-  thread link last), kept in order and edited in place by stored message ids; redraws are batched. Members talk in the
+- **The operation channel is a set of bot-owned messages** (info, the OPORD paragraphs, preset, ORBAT, the thread
+  link, the report under it), kept in order and edited in place by stored message ids; redraws are batched. Members talk in the
   thread, and **every ping goes to the thread** too (a draft has none: DMs), except the **reminders**, which go to the
   channel under its messages (the bot's own, outside the stored ids); the channel is read-only for members.
 - **Times** are typed in the config time zone, sent to the supervisor zone-aware (it reads naive times as its own

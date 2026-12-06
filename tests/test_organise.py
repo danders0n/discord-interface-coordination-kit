@@ -116,7 +116,7 @@ async def test_the_panel_shows_what_the_supervisor_allows(organise, guild, fake)
     text, view = said(opened), opened.replies[-1].kwargs["view"]
     assert text.startswith("**Ibis** · OP-1 · Draft\nStill missing: the OPORD's Situation, the OPORD's Mission.")
     sections = [custom_id.split(":")[-1] for custom_id in controls(view)]
-    assert sections == ["details", "choices", "opord", "orbat", "preset", "mission", "signup", "organisers",
+    assert sections == ["details", "choices", "opord", "images", "orbat", "preset", "mission", "signup", "organisers",
                         "autoend", "submit", "copy", "delete"]  # (no Hold the host any more)
     stranger = acting(organise, guild, 3)
     await press(PanelButton(op["id"]), stranger)
@@ -662,8 +662,24 @@ async def test_the_preset_and_mission_buttons_follow_the_supervisors_actions(org
     out = fake.out(fake.operations[op["id"]], fake.persons["1"])
     out["my"]["actions"] = [a for a in out["my"]["actions"] if a not in ("preset", "mission")]  # (frozen)
     assert {"preset", "mission"}.isdisjoint(ui.panel_sections(out))
-    text, _view = ui.panel(out, "en-US")
-    assert "/operation image" in text
+    assert "images" in ui.panel_sections(out)  # (the images are files too: also in the quiet period)
+
+
+@pytest.mark.parametrize("kind", ["zeus", "training", "internal"])
+async def test_the_panel_takes_the_banner_and_the_map_image(organise, guild, fake, kind):
+    op = fake.operation("Night", kind=kind, author_person_id=1)
+    assert "images" in ui.panel_sections(fake.out(fake.operations[op["id"]], fake.persons["1"]))
+    modal = modal_of(await panel_press(organise, guild, 1, op["id"], "images"))
+    empty = acting(organise, guild, 1)
+    await modal.on_submit(empty)
+    assert said(empty) == "Attach a banner or a map image."
+    modal.fields["banner"]._values = [FakeAttachment("banner.png", b"png")]
+    modal.fields["map"]._values = [FakeAttachment("map.jpg", b"jpg")]
+    saved = acting(organise, guild, 1)
+    await modal.on_submit(saved)
+    assert said(saved) == "Saved." and {"banner", "map"} <= set(fake.operations[op["id"]]["files"])
+    again = modal_of(await panel_press(organise, guild, 1, op["id"], "images"))
+    assert again.children[0].description == "There is one: a new file replaces it."
 
 
 async def test_operations_lists_the_coming_ones_with_the_members_place(organise, guild, fake, clock):

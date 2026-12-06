@@ -1,8 +1,8 @@
-"""An operation's preset and mission from Discord (docs/PLAN-front-end.md, *Commands and buttons*), shared by the
-commands (``/operation preset | mission``) and the organiser panel's *Preset* and *Mission* buttons, which open a
-modal with a file field. The attachment is downloaded from Discord and uploaded in the member's name; the supervisor
-decides and reports what it found (a member's files wait for approval before reaching the host). A mission over
-Discord's upload limit goes onto the server another way and is then picked by name."""
+"""An operation's preset, mission and images from Discord (docs/PLAN-front-end.md, *Commands and buttons*), shared
+by the commands (``/operation preset | mission | image``) and the organiser panel's *Preset*, *Mission* and *Images*
+buttons, which open a modal with a file field. The attachment is downloaded from Discord and uploaded in the
+member's name; the supervisor decides and reports what it found (a member's files wait for approval before reaching
+the host). A mission over Discord's upload limit goes onto the server another way and is then picked by name."""
 
 from __future__ import annotations
 
@@ -24,6 +24,20 @@ async def upload(interaction: discord.Interaction, op_id: int, slot: str, file: 
     await thinking(interaction)  # (downloaded from Discord, then sent on)
     content, client = await file.read(), services(interaction).supervisor
     return await act(interaction, lambda me: client.upload(me, op_id, slot, file.filename, content))
+
+
+async def set_images(interaction: discord.Interaction, op_id: int, images: dict[str, Any]) -> None:
+    """The OPORD's images (``banner``, ``map``: the attachment for each slot given), each sent on; one answer."""
+    locale = interaction.locale
+    if not images:
+        await reply(interaction, t("Attach a banner or a map image.", locale))
+        return
+    if any(file.size > MAX_IMAGE for file in images.values()):
+        await reply(interaction, t("That file is too large.", locale))
+        return
+    for slot, file in images.items():
+        await upload(interaction, op_id, slot, file)
+    await reply(interaction, t("Saved.", locale))
 
 
 async def set_preset(interaction: discord.Interaction, op_id: int, file: Any, slot: str = "preset") -> None:
@@ -118,3 +132,26 @@ class MissionModal(discord.ui.Modal):
     async def on_submit(self, interaction: discord.Interaction) -> None:
         file = self.file.values[0] if self.file.values else None
         await set_mission(interaction, self.op_id, file, None if file is not None else self.on_server.value)
+
+
+class ImageModal(discord.ui.Modal):
+    """The panel's *Images*: the banner (above the OPORD) and the map image, each a file, either or both (the same
+    as ``/operation image``)."""
+
+    def __init__(self, interaction: discord.Interaction, op: dict[str, Any]) -> None:
+        locale = interaction.locale
+        super().__init__(title=t("Images", locale)[:45], timeout=TIMEOUT)
+        self.op_id = int(op["id"])
+        have = op.get("files") or {}
+        self.fields: dict[str, discord.ui.FileUpload] = {}
+        for slot, text, description in (
+                ("banner", t("Banner", locale), t("Above the OPORD. PNG, JPG or WEBP, up to 8 MB.", locale)),
+                ("map", t("Map image", locale), t("With the OPORD. PNG, JPG or WEBP, up to 8 MB.", locale))):
+            if slot in have:
+                description = t("There is one: a new file replaces it.", locale)
+            label, self.fields[slot] = _file_field(text, description, required=False)
+            self.add_item(label)
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        await set_images(interaction, self.op_id, {slot: field.values[0] for slot, field in self.fields.items()
+                                                   if field.values})

@@ -385,6 +385,8 @@ def panel_sections(op: dict[str, Any]) -> list[str]:
         shown += ["details", "choices"]
     if "opord" in actions:
         shown.append("opord")
+    if "files" in actions:  # (the banner and the map image: every kind, Zeus and training too)
+        shown.append("images")
     if "orbat" in actions or ("slots" in actions and kind not in render.COMING):
         shown.append("orbat")
     # (frozen in the quiet period: not offered; zeus / training: a map on the base profile instead)
@@ -453,11 +455,11 @@ def panel(op: dict[str, Any], locale: Any) -> tuple[str, discord.ui.View]:
                 lines.append(t("⚠ {slot} ({squad}): {member} lost the role it needs.", locale, slot=slot["name"],
                                squad=squad["name"], member=render.person(slot["holder"])))
     if "files" in actions:
-        lines.append("-# " + t("Images: /operation image in the operation's channel. A mission over Discord's upload "
-                               "limit goes onto the server another way, then Mission picks it by name. The server "
-                               "and the base are set in the app.", locale))
+        lines.append("-# " + t("A mission over Discord's upload limit goes onto the server another way, then Mission "
+                               "picks it by name. The server and the base are set in the app.", locale))
     labels = {"server": t("Server", locale), "test": t("Test", locale),
               "details": t("Details", locale), "choices": t("Type and groups", locale), "opord": t("OPORD", locale),
+              "images": t("Images", locale),
               "orbat": t("ORBAT", locale), "preset": t("Preset", locale), "mission": t("Mission", locale),
               "compat": t("Preset without the DLC", locale),
               "map": t("Map", locale), "signup": t("Sign-up start", locale),
@@ -751,6 +753,11 @@ class PanelAction(discord.ui.DynamicItem[discord.ui.Button],
         from app.operations.orbat_ui import OrbatTools  # (the ORBAT's own module; it uses this one)
 
         await reply(interaction, t("ORBAT", interaction.locale), view=OrbatTools(interaction, op))
+
+    async def _images(self, interaction: discord.Interaction, op: dict[str, Any]) -> None:
+        from app.operations.files import ImageModal  # (the files' own module; it uses this one)
+
+        await interaction.response.send_modal(ImageModal(interaction, op))
 
     async def _preset(self, interaction: discord.Interaction, op: dict[str, Any]) -> None:
         from app.operations.files import PresetModal  # (the files' own module; it uses this one)

@@ -95,7 +95,7 @@ warning about keeping "event" and "reservation" apart is dropped.
 | Feed | `GET /api/operations/changes?after=<seq>` returns whole operations, oldest first. The bot stores the last `seq` in `bot_state` only after each change is drawn (or queued for a batched redraw that is itself durable). A tombstone deletes the draft channel. `reset: true` means: redraw everything listed and treat operations missing from it as gone. |
 | Echo | No skipping: the bot draws its own changes again. Drawing is idempotent (`sync.py` edits a message only when its content differs), and the redraw is batched, so the cost is small and a crash between a call and its redraw loses nothing. |
 | Cache | An in-memory map of the last operation read per id, filled at start-up from `GET /api/operations?upcoming=true` and kept current by the feed. It is never the truth: a lost cache is rebuilt the same way. |
-| Render | `render.py` builds the same messages as today from the operation JSON: info embed, **OPORD** (five paragraphs, one message each, split at 2000 characters, the images attached), preset, ORBAT or sign-up list (from the supervisor's slots and lists), report, thread card / link last. Files (preset, images) come from `GET /api/operations/{id}/files/{name}` and are cached on disk by hash. |
+| Render | `render.py` builds the same messages as today from the operation JSON: info embed, **OPORD** (five paragraphs, one message each, split at 2000 characters, the images attached), preset, ORBAT or sign-up list (from the supervisor's slots and lists), thread card / link, then the report below it (decided 2026-12-06: what comes after the mission is added under the link, which stays). Files (preset, images) come from `GET /api/operations/{id}/files/{name}` and are cached on disk by hash. |
 | Channel lifecycle | Draft → channel in the events category marked DRAFT; pending → WAITING FOR APPROVAL; published → public, read-only, thread made, announcement posted; times or host group changed → renamed (queued, 2 per 10 min); cancelled → CANCELLED and archived at once; tombstone (a deleted draft) → channel deleted. Overwrites follow the organisers (persons → Discord ids) and the Discord roles whose app role holds `operations.manage` or `operations.approve` (from `meta`). |
 | Plumbing back | After making the channel or thread, `PUT /api/operations/{id}/discord` (`channel_url`, `thread_url`). |
 | Header | The calendar of the next `calendar_days` from the cache; edited when one of its operations changes. |
@@ -374,7 +374,8 @@ drawing went in together: the kept channel code depended on the deleted `EventSe
 - **Render** (`app/channel/render.py`): the info embed from the JSON (`kind_name`, climate role or name, host and
   invited groups, author, times, sign-up state, the preset's mods and Creator DLC names, the mission), the OPORD as
   one message per written paragraph (`situation` ... `command`, each split past 2000 characters; nothing written: one
-  message saying so), the banner and the map with the first, the preset message, the thread link. Files are fetched
+  message saying so), the banner and the map with the first, the preset message, the thread link, the report under
+  it (`sync.LAST`: the card is kept when only the report is new). Files are fetched
   once per content to `<data>/files/<operation>/<hash>/<name>`; a fetch that fails schedules `draw_retry` a minute on.
 - **Header:** the calendar from `operation_channel` (published, starting within `calendar_days`), without *Create
   operation* until the wizard returns; a header is recognised by being the bot's message with an embed.
@@ -494,7 +495,9 @@ The rest of this plan's phase 4.
   autocomplete (read at most every 30 s). The panel's *Preset* and *Mission* (decided 2026-11-19; shown for the
   `preset` / `mission` actions, so not in the quiet period's freeze) open a modal with a File Upload field
   (`app/operations/files.py`, shared with the commands); *Mission* also takes the file name of a mission already on
-  the server, which is how one over Discord's upload limit is set. Images stay with `/operation image`. No upload
+  the server, which is how one over Discord's upload limit is set. The panel's *Images* (decided 2026-12-06; shown
+  for the `files` action, every kind, Zeus and training too) opens a modal with two optional File Upload fields, the
+  banner and the map image, as `/operation image` (`files.set_images`, `ImageModal`). No upload
   sends `If-Match` (as the commands); no URL download.
 - **`/operations`:** the published operations of the next `calendar_days` from `GET /api/operations?upcoming=true` in
   the member's name, with their place (`my.place`) and the channel link.
