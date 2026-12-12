@@ -4,6 +4,7 @@
   operation's channel or thread: the attachment is downloaded and uploaded to the supervisor in the member's name,
   which checks who may and reports what it found (a member's files wait for approval before reaching the host; the
   preset and the mission also from the organiser panel, :mod:`app.operations.files`);
+- ``/operation announce``, in the operation's channel or thread: the panel's *Announce* (:mod:`app.operations.announce`);
 - ``/operations``: the coming operations and the member's own place in each, privately."""
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from discord.ext import commands
 from app.channel import render
 from app.discord_util import reply, thinking
 from app.i18n import t
-from app.operations import files
+from app.operations import announce, files
 from app.services import Services
 from app.signup.ui import act
 
@@ -26,8 +27,8 @@ MISSIONS_SECONDS = 30  # autocomplete asks at every key: the supervisor's list i
 
 
 class OperationCog(commands.Cog):
-    operation = app_commands.Group(name="operation", description="Files for an operation: its preset, images and "
-                                                                 "mission", guild_only=True)
+    operation = app_commands.Group(name="operation", description="An operation's files (preset, images, mission) "
+                                                                 "and announcements", guild_only=True)
 
     def __init__(self, services: Services) -> None:
         self.services = services
@@ -69,6 +70,14 @@ class OperationCog(commands.Cog):
         op_id = await self._here(interaction)
         if op_id is not None:
             await files.set_mission(interaction, op_id, file, on_server)
+
+    @operation.command(name="announce", description="Post an announcement in the operation's channel, mentioning its "
+                                                    "people")
+    async def announce(self, interaction: discord.Interaction) -> None:
+        op_id = await self._here(interaction)
+        if op_id is not None:  # (the modal answers the command: the read must come first, and it is quick)
+            op = await act(interaction, lambda me: self.services.supervisor.operation(op_id, act_as=me))
+            await announce.start(interaction, op)
 
     @mission.autocomplete("on_server")
     async def mission_choices(self, interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:

@@ -60,6 +60,72 @@
         "title": "Action",
         "type": "object"
       },
+      "AnnounceIn": {
+        "properties": {
+          "audience": {
+            "default": "none",
+            "description": "Whom it mentions: nobody, the slot holders and those Coming, those and the reserve list, or the announcement and climate roles (Manage operations)",
+            "enum": [
+              "none",
+              "attending",
+              "reserve",
+              "roles"
+            ],
+            "title": "Audience",
+            "type": "string"
+          },
+          "text": {
+            "description": "Markdown, posted as it is: at most 1800 characters (else too_long)",
+            "maxLength": 18000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "AnnounceIn",
+        "type": "object"
+      },
+      "Announcement": {
+        "description": "An announcement handed to the Discord bot (`POST /api/operations/{id}/announcements`): it posts it in the\noperation's channel within a minute, or drops it at `expires_at`.",
+        "properties": {
+          "audience": {
+            "description": "none | attending | reserve | roles",
+            "title": "Audience",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "description": "The notice the bot delivers",
+            "title": "Id",
+            "type": "integer"
+          },
+          "mentions": {
+            "description": "How many people it mentions (roles: 0, the bot mentions the roles)",
+            "title": "Mentions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "audience",
+          "mentions",
+          "expires_at"
+        ],
+        "title": "Announcement",
+        "type": "object"
+      },
       "ApprovalRequest": {
         "properties": {
           "blocked": {
@@ -7704,6 +7770,7 @@
     },
     "/api/notices/{notice_id}/done": {
       "post": {
+        "description": "The bot delivered the notice, or could not (``failed`` with a ``reason``). A failed ``announcement`` adds the\nstaff-log line ``operation.announce_failed`` (the bot tells its author by DM).",
         "operationId": "notice_done_api_notices__notice_id__done_post",
         "parameters": [
           {
@@ -9111,6 +9178,71 @@
           }
         ],
         "summary": "Update Operation",
+        "tags": [
+          "operations"
+        ],
+        "x-act-as": true
+      }
+    },
+    "/api/operations/{op_id}/announcements": {
+      "post": {
+        "description": "An announcement in the operation's Discord channel (its organisers, or Manage operations; published, or ended\nless than 7 days ago). The bot posts it (an `announcement` notice) and mentions the audience. Mentions wait\n`operations.announce_cooldown_minutes` after the last announcement that had them. Codes: not_allowed,\nannounce_not_published, announce_too_late, announce_roles, announce_too_soon (with `until`), empty, too_long.",
+        "operationId": "announce_api_operations__op_id__announcements_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "op_id",
+            "required": true,
+            "schema": {
+              "title": "Op Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnounceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Announcement"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Bearer": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Announce",
         "tags": [
           "operations"
         ],

@@ -19,7 +19,7 @@ and `docs/PLAN-operations.md` (*As built*) before touching the integration.
 
 Status: the old stand-alone bot of [docs/PLAN.md](docs/PLAN.md) is on `master`. On `feature/front-end` the front end
 is built: steps 1–7, the plan's phases 1–5 and the operation tweaks (I–IV: III is the standard preset, the map's
-Workshop link and the organisers' Start / Stop of the operation's server; IV: no *Hold the host*, a server per kind; V; the operation overrides), tested against the fake supervisor; so is the remote update with the
+Workshop link and the organisers' Start / Stop of the operation's server; IV: no *Hold the host*, a server per kind; V; the operation overrides; announcements in an operation's channel), tested against the fake supervisor; so is the remote update with the
 two apps watching each other and the queue of members' actions ([docs/PLAN-remote-update.md](docs/PLAN-remote-update.md),
 steps 1–7, end to end without Discord; the supervisor's part is its `docs/PLAN-bot-health.md`). Next is phase 6, the release: a test
 instance against a scratch supervisor, then the merge (*As built*, *Next* in the front-end plan). `docs/PLAN.md` stays
@@ -109,7 +109,9 @@ exactly the settings.
   never starts an operation's server; *Test* before it: `test_view`, `TestAction` `operation:test:<op>:<action>`, the
   password only in the private answer), `files.py` (the preset and mission uploads shared by the commands and the
   panel's *Preset* / *Mission* / *Images* modals with `FileUpload` fields; *Images* for every kind), `orbat_ui.py` (`OrbatTools`, `TemplateTools`, `SlotTools`), `cog.py`
-  (`/operation preset | image | mission`, `/operations`).
+  (`/operation preset | image | mission | announce`, `/operations`), `announce.py` (`AnnounceModal` and its private
+  `Preview`, shared by the panel's *Announce* and `/operation announce`; the `announcement` notice is posted by
+  `Delivery.announcement` in the channel, never the thread).
 - `app/channel/`: `render.py` (pure: the operation JSON -> `Message`s keyed `info` (embed), the OPORD paragraphs
   `situation` ... `command` (each `[:N]`, split by `texts()` at 2000 characters), `preset`, `orbat:0` ... (the ORBAT,
   or Zeus / training's Coming list, by specialist role when it has some; another group's squad (`# Name @ACR`,
@@ -215,8 +217,9 @@ These rules span many features; read them before writing any handler.
   `View.on_error`, so without it a refusal leaves the member unanswered (a test enforces it).
 - **The operation channel is a set of bot-owned messages** (info, the OPORD paragraphs, preset, ORBAT, the thread
   link, the report under it), kept in order and edited in place by stored message ids; redraws are batched. Members talk in the
-  thread, and **every ping goes to the thread** too (a draft has none: DMs), except the **reminders**, which go to the
-  channel under its messages (the bot's own, outside the stored ids); the channel is read-only for members.
+  thread, and **every ping goes to the thread** too (a draft has none: DMs), except the **reminders** and the organisers'
+  **announcements**, which go to the channel under its messages (the bot's own, outside the stored ids; an
+  announcement pings only the users and roles its notice lists); the channel is read-only for members.
 - **Times** are typed in the config time zone, sent to the supervisor zone-aware (it reads naive times as its own
   local time), and shown as Discord timestamps.
 - **Naming:** *operation* in code, commands and texts (Polish *operacja*, feminine), as in the supervisor. The

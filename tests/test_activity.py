@@ -140,7 +140,7 @@ def test_every_event_of_the_supervisor_is_worded():
         "operation.cancelled", "operation.moved", "operation.cancelled_late", "operation.deleted", "operation.ended", "operation.extended", "operation.profile_build",
         "operation.profile_built", "operation.signup_opened", "operation.signup_closed",
         "operation.requirements_missed", "operation.server", "operation.server_failed", "operation.test",
-        "operation.test_failed", "orbat.set", "orbat.cleared",
+        "operation.test_failed", "operation.announced", "operation.announce_failed", "orbat.set", "orbat.cleared",
         "slot.took", "slot.left", "signup.answered", "offer.made", "offer.declined", "offer.expired", "slot.locked",
         "slot.assigned", "slot.removed", "slot.guest", "slot.guests", "signup.placed", "signup.freed", "attendance.corrected", "attendance.removed",
         "attendance.confirmed", "attendance.rated", "link.removed", "account.renamed"}

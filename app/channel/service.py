@@ -407,11 +407,18 @@ class OperationChannels:
                     await asyncio.to_thread(_remove_tree, old)
         return found
 
+    @staticmethod
+    def _panel(row: OperationChannel) -> bool:
+        """The organisers' panel while the operation is open, and after its end until the channel is archived (its
+        *Announce*: the supervisor's ``my.actions`` say what is left)."""
+        status = row.operation["status"]
+        return status in render.OPEN or (status == "ended" and row.archived_at is None)
+
     async def _messages(self, row: OperationChannel, channel: Any, files: dict[str, Path]) -> bool:
         """The channel's messages redrawn; False when Discord held it back (a rate limit), tried again later."""
         ctx = render.Context(self.language, self.clock(), files, row.thread_id)
         messages = render.messages(row.operation, ctx)
-        if row.operation["status"] in render.OPEN:  # the organisers' panel under the info
+        if self._panel(row):  # the organisers' panel under the info
             messages["info"].view = panel_view(row.operation_id, self.language,
                                                render.join_url(row.operation))
         pages = [key for key in messages if key.startswith("orbat:")]
@@ -688,6 +695,8 @@ class OperationChannels:
             await thread.edit(archived=True, locked=True)
         await self._save(op_id, archived_at=self.clock(), category_id=category.id)
         await self.scheduler.cancel(f"{ARCHIVE_KIND}:{op_id}")
+        if row.operation.get("status") == "ended":
+            self.redrawer.request(op_id)  # (the organisers' panel goes with the archive)
 
     async def _archive_category(self, guild: Any, row: OperationChannel) -> Any:
         local = (row.start_at or self.clock()).astimezone(self.store.current.tz)

@@ -381,6 +381,8 @@ def panel_sections(op: dict[str, Any]) -> list[str]:
     kind, shown = op["kind"], []
     if "server" in actions:  # (while its window is under way: first, it is what matters then)
         shown.append("server")
+    if "announce" in actions:  # (published, or ended a short time ago: then the only section)
+        shown.append("announce")
     if "edit" in actions:
         shown += ["details", "choices"]
     if "opord" in actions:
@@ -457,7 +459,7 @@ def panel(op: dict[str, Any], locale: Any) -> tuple[str, discord.ui.View]:
     if "files" in actions:
         lines.append("-# " + t("A mission over Discord's upload limit goes onto the server another way, then Mission "
                                "picks it by name. The server and the base are set in the app.", locale))
-    labels = {"server": t("Server", locale), "test": t("Test", locale),
+    labels = {"server": t("Server", locale), "test": t("Test", locale), "announce": t("Announce", locale),
               "details": t("Details", locale), "choices": t("Type and groups", locale), "opord": t("OPORD", locale),
               "images": t("Images", locale),
               "orbat": t("ORBAT", locale), "preset": t("Preset", locale), "mission": t("Mission", locale),
@@ -732,6 +734,12 @@ class PanelAction(discord.ui.DynamicItem[discord.ui.Button],
     async def _server(self, interaction: discord.Interaction, op: dict[str, Any]) -> None:
         """The operation's server in its window: its state and what can be done with it now."""
         await reply(interaction, server_text(op, interaction.locale), view=server_view(op, interaction.locale))
+
+    async def _announce(self, interaction: discord.Interaction, op: dict[str, Any]) -> None:
+        """An announcement in the operation's channel: the modal, then a private preview."""
+        from app.operations.announce import start  # (it uses the panel's neighbours)
+
+        await start(interaction, op)
 
     async def _test(self, interaction: discord.Interaction, op: dict[str, Any]) -> None:
         """A test before the window: the one that runs, or its start."""
