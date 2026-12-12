@@ -43,7 +43,8 @@ except ImportError:  # run as python -m tests.fake_supervisor
 TOKEN = "test-token"
 ALL = ["events_stream", "heartbeat", "members", "act_as", "notices", "steam_links", "operations", "operation_feed",
        "operation_files", "orbat", "signups", "offers", "orbat_templates", "approval", "operation_attendance",
-       "ratings", "reports", "erasure", "heartbeat_state", "system_events", "operation_server"]
+       "ratings", "reports", "erasure", "heartbeat_state", "system_events", "operation_server",
+       "operation_channel_lost", "operation_moved"]
 TZ = ZoneInfo("Europe/Warsaw")
 KINDS = ("internal", "guest", "hosted", "zeus", "training")
 COMING = ("zeus", "training")
@@ -138,6 +139,8 @@ class State:
     has_system_info: bool = True
     api_level: int = 2
     timezone: str = "CET"
+    public_base: str = "https://app.test/"  # the app's public address; "": no join pages
+    busy_servers: dict[str, str] = field(default_factory=dict)  # slug -> why it is not free for a test
     utc_offset: str | None = None  # None: the system info has none (the bot then can't compare)
     bot_permissions: list[str] = field(default_factory=lambda: ["integration.act_as"])
     heartbeats: list[dict[str, Any]] = field(default_factory=list)
@@ -173,6 +176,7 @@ class State:
     # ({"name", "mods", "file": the name it was uploaded with}) or none (``standard_preset``)
     zeus_maps: list[dict[str, Any]] = field(default_factory=list)
     standard_preset: dict[str, Any] | None = None
+    outcome: dict[str, Any] = field(default_factory=dict)  # what every sign-up answers (``missing_dlc``, ``compat_dlc``)
     staff_roles: dict[str, list[str]] = field(default_factory=lambda: {"manage": [], "approve": []})
     acronym: str = "IBC"
     server_missions: list[str] = field(default_factory=list)
@@ -276,7 +280,8 @@ class State:
 
     def set_file(self, op_id: int, slot: str, content: bytes, name: str | None = None, **info: Any) -> None:
         """A file of the operation (``preset``, ``map``, ``banner``) as an upload in the app leaves it."""
-        name = name or {"preset": "preset.html", "map": "map.png", "banner": "banner.png"}[slot]
+        name = name or {"preset": "preset.html", "preset_compat": "preset-compat.html", "map": "map.png",
+                        "banner": "banner.png"}[slot]
         self.files[(op_id, name)] = content
         kind = "text/html" if name.endswith(".html") else "image/png"
         entry = {"file": name, "hash": hashlib.sha256(content).hexdigest(), "size": len(content), "type": kind} | info
@@ -356,7 +361,8 @@ class State:
                 if holder is not None:
                     kept.add(holder)
                 made.append({"id": self._id("slot"), "name": name, "role_id": role_id, "locked": locked or bool(
-                    before and before["locked"] and holder), "holder": holder})
+                    before and before["locked"] and holder), "holder": holder,
+                    "guest_name": before.get("guest_name", "") if before and marks["group_id"] else ""})
             new.append({"id": self._id("squad"), "name": squad_name, "slots": made, **marks})
         ids = {squad["name"].casefold(): squad["id"] for squad in new}
         for squad in new:
@@ -514,8 +520,10 @@ class State:
                 s["holder"] is None and not s["locked"] for s in squad["slots"]), "slots": [
                 {"id": s["id"], "name": s["name"], "locked": s["locked"], "offered": s["id"] in offered,
                  "required_role": {"id": s["role_id"], "name": s["role_id"]} if s["role_id"] else None,
-                 "holder": self._person_out(s["holder"]), "flagged": False, "missing_dlc": []}
-                for s in squad["slots"]]} for squad in op["squads"]],
+                 "holder": self._person_out(s["holder"]), "guest_name": s.get("guest_name") or None,
+                 "flagged": False, "missing_dlc": []}
+                for s in squad["slots"]],
+                "taken": sum(bool(s["holder"] or s.get("guest_name")) for s in squad["slots"])} for squad in op["squads"]],
             "signups": lists,
             "offers": [{"id": o["id"], "slot_id": o["slot_id"], "person": self._person_out(o["person_id"]),
                         "to_all": o["person_id"] is None, "created_at": iso(o["created_at"]),
@@ -540,8 +548,8 @@ class State:
                     actions.append("coming")
                 elif state == "open" and current == "coming" and op.get("specialist_roles"):
                     actions.append("coming")  # (another role)
-                if current != "cant":
-                    actions.append("cant")
+                if current != "maybe":
+                    actions.append("maybe")
             else:
                 if state == "open" and not pinned:
                     actions.append("take")
@@ -674,10 +682,37 @@ class State:
             return None
         return {"state": "running" if op.get("server_running") else "stopped", "profile": True}
 
+    def test_out(self, op: dict[str, Any], person: dict[str, Any] | None) -> dict[str, Any] | None:
+        """``test``: for its organisers, with the password only when it is read in their name."""
+        test = op.get("test")
+        if not test or (person is not None and not self.organises(op, person)):
+            return None
+        return {"server": dict(test["server"]), "own_server": test["server"]["slug"] == "event", "state": test["state"],
+                "by": test["by"], "started_at": iso(test["started_at"]), "ends_at": iso(test["ends_at"]), "port": 2402,
+                "address": "play.test" if person is not None else None,
+                "password": "se`cret" if person is not None else None, "steam_url": None}
+
+    def join(self, op: dict[str, Any]) -> dict[str, Any] | None:
+        """``join`` as a program reads it: the page's address only, while the server runs the operation."""
+        if (self.server_state(op) or {}).get("state") != "running" or not self.public_base:
+            return None
+        return {"address": None, "port": None, "password": None, "steam_url": None,
+                "page_url": f"{self.public_base}join#op-{op['id']}/{op['id']:032x}"}
+
+    def testable(self, op: dict[str, Any]) -> str | None:
+        """Why a test of it can't start now, or None (its event profile is built when a preset or a mission is there)."""
+        if op["kind"] == "guest" or op["status"] not in ("draft", "pending", "published"):
+            return "closed"
+        if self.now >= op["assembly_at"] - timedelta(minutes=75):
+            return "test_too_late"
+        return None if op.get("profile_built") else "test_not_built"
+
     def actions(self, op: dict[str, Any], person: dict[str, Any]) -> list[str]:
         out, organiser = [], self.organises(op, person)
         if organiser and self.window_active(op):
             out.append("server")
+        if organiser and self.testable(op) is None:
+            out.append("test")
         if op["status"] in ("draft", "published") and organiser:
             out += ["edit", "opord", "files"] + (["map"] if op["kind"] in COMING else ["preset", "mission"]) + ["profile"]
             out += ["orbat", "slots"] if op["kind"] not in COMING else ["slots"]
@@ -692,6 +727,15 @@ class State:
                 person["account"] or {}).get("username") for r in op["requests"]):
             out.append("decide")
         return out
+
+    @staticmethod
+    def warnings(op: dict[str, Any]) -> list[dict[str, str]]:
+        """Only the reminder of a compatibility preset (the real one also compares the mission with the preset)."""
+        files = op["files"] or {}
+        preset = files.get("preset") or {}
+        if preset.get("cdlc") and not preset.get("generated") and "preset_compat" not in files:
+            return [{"code": "no_compat_preset", "detail": ", ".join(preset["cdlc_names"])}]
+        return []
 
     def out(self, op: dict[str, Any], person: dict[str, Any] | None = None, *, full: bool = True) -> dict[str, Any]:
         ends = op["start_at"] + timedelta(minutes=op["duration_minutes"])
@@ -713,10 +757,11 @@ class State:
             "public": op["public"], "server": None if op["kind"] == "guest" else
             {"id": 2, "slug": "event", "name": "Event"}, "files": files, "mission": op["mission"] or None,
             "zeus_map": dict(op["zeus_map"]) if op.get("zeus_map") else None,
-            "warnings": [], "window": {"starts_at": iso(op["assembly_at"] - timedelta(minutes=45)),
+            "warnings": self.warnings(op), "window": {"starts_at": iso(op["assembly_at"] - timedelta(minutes=45)),
                                        "ends_at": iso(ends + timedelta(minutes=30)),
                                        "state": "active" if self.window_active(op) else "planned",
                                        "server_state": self.server_state(op)},
+            "join": self.join(op), "test": self.test_out(op, person),
             "frozen": False, "channel_name": self.channel_name(op), "discord": dict(op["discord"]),
             "cancel_reason": op["cancel_reason"], "revision": op["revision"], "change_seq": op["change_seq"],
             "changed_by": op["changed_by"], "changed_fields": list(op["changed_fields"]),
@@ -1226,7 +1271,15 @@ def make_app(state: State | None = None) -> web.Application:
         op = state.operations.get(int(request.match_info["op_id"]))
         if op is None:
             return _error(404, f"OP-{request.match_info['op_id']} not found", code="not_found")
-        plumbing = dict(op["discord"]) | await request.json()
+        body = await request.json()
+        lost = body.pop("channel_lost", None)
+        plumbing = {k: v for k, v in (dict(op["discord"]) | body).items() if v is not None}
+        if lost:  # (the real one: both links cleared, when it was found gone kept)
+            plumbing.pop("channel_url", None)
+            plumbing.pop("thread_url", None)
+            plumbing["channel_lost"] = plumbing.get("channel_lost") or state.now.isoformat()
+        elif lost is False or plumbing.get("channel_url"):
+            plumbing.pop("channel_lost", None)
         if plumbing != op["discord"]:
             state.change(op["id"], by="discord-bot", revision=False, discord=plumbing)
         return _reply(op, request)
@@ -1248,23 +1301,34 @@ def make_app(state: State | None = None) -> web.Application:
         refused = _editable(op, request)
         if refused is not None:
             return refused
-        if slot in ("preset", "mission") and op["kind"] in COMING:  # (zeus / training: the base's, with a map)
+        if slot in ("preset", "preset_compat", "mission") and op["kind"] in COMING:  # (zeus / training: the base's, with a map)
             return _refuse("wrong_kind", "A Zeus or training operation uses its base profile's mods and mission")
+        if slot == "preset_compat" and not (op["files"].get("preset") or {}).get("cdlc"):
+            return _refuse("no_cdlc", "The modset has no Creator DLC: it needs no compatibility preset")
         form = await request.post()
         upload = form["file"]
         content = upload.file.read()
         staged = PUBLISH not in _person(request)["permissions"] and op["published_at"] is None  # (until approval)
         if slot == "mission":
             state.change(op["id"], by=_actor(request), mission={"name": upload.filename, "staged": staged})
-        elif slot == "preset":  # the launcher's file: one ModContainer row per mod
-            mods = [[str(n), f"mod {n}"] for n in range(content.decode("utf-8", "replace").count('data-type="ModContainer"'))]
-            state.set_file(op["id"], slot, content, "preset.html", original=upload.filename, mods=mods, staged=staged)
+        elif slot in ("preset", "preset_compat"):  # the launcher's file: one ModContainer row per mod, any DLC is SOG
+            text = content.decode("utf-8", "replace")
+            mods = [[str(n), f"mod {n}"] for n in range(text.count('data-type="ModContainer"'))]
+            dlc = 'data-type="DlcContainer"' in text
+            state.set_file(op["id"], slot, content, original=upload.filename, mods=mods,
+                           staged=staged and slot == "preset", cdlc=["vn"] if dlc else [],
+                           cdlc_names=["S.O.G. Prairie Fire"] if dlc else [])
+            if slot == "preset" and not dlc and "preset_compat" in op["files"]:
+                state.change(op["id"], files={k: v for k, v in op["files"].items() if k != "preset_compat"})
         else:
             state.set_file(op["id"], slot, content, f"{slot}.png")
         return _reply(op, request)
 
     async def upload_preset(request: web.Request) -> web.Response:
         return await _upload(request, "preset")
+
+    async def upload_compat_preset(request: web.Request) -> web.Response:
+        return await _upload(request, "preset_compat")
 
     async def upload_image(request: web.Request) -> web.Response:
         return await _upload(request, request.match_info["slot"])
@@ -1315,7 +1379,7 @@ def make_app(state: State | None = None) -> web.Application:
         return _error(status, message, code=code, **extra)
 
     def _signed(op: dict[str, Any], request: web.Request, outcome: dict[str, Any] | None = None) -> web.Response:
-        return web.json_response(state.out(op, _person(request)) | {"outcome": outcome or {}})
+        return web.json_response(state.out(op, _person(request)) | {"outcome": state.outcome | (outcome or {})})
 
     def _signer(op: dict[str, Any], request: web.Request, answer: bool = False):
         """The person signing up, or the refusal (the real ``Signups.signer``)."""
@@ -1386,7 +1450,7 @@ def make_app(state: State | None = None) -> web.Application:
         person, refused = _signer(op, request, answer=status in ("maybe", "cant"))
         if refused is not None:
             return refused
-        if (status == "coming") != (op["kind"] in COMING) and status != "cant":
+        if status == ("reserve" if op["kind"] in COMING else "coming"):
             return _refuse("wrong_kind", "That answer doesn't fit this operation")
         entry, role = state.entry(op, person["id"]), None
         again = entry is not None and entry["status"] == "coming"
@@ -1535,6 +1599,36 @@ def make_app(state: State | None = None) -> web.Application:
         if state.by_person(person_id) is None:
             return _refuse("not_found", "No such person", 404)
         state._list(op, person_id, (await request.json()).get("status"), assigned=True)
+        _changed(op, request)
+        return _signed(op, request)
+
+    async def name_guest(request: web.Request) -> web.Response:
+        op = _organised(request)
+        if isinstance(op, web.Response):
+            return op
+        slot = state.slot(op, int(request.match_info["slot_id"]))
+        if slot is None:
+            return _refuse("no_slot", "No such slot", 404)
+        if not _theirs(op, slot):
+            return _refuse("not_other_group", "Names are typed only into the slots of another group's squad")
+        slot["guest_name"] = (await request.json())["name"]
+        _changed(op, request)
+        return _signed(op, request)
+
+    async def name_guests(request: web.Request) -> web.Response:
+        op = _organised(request)
+        if isinstance(op, web.Response):
+            return op
+        squad = next((s for s in op["squads"] if s["id"] == int(request.match_info["squad_id"])), None)
+        if squad is None:
+            return _refuse("no_squad", "No such squad", 404)
+        if not squad.get("group_id"):
+            return _refuse("not_other_group", "Names are typed only into the slots of another group's squad")
+        names = [n.strip() for n in (await request.json())["names"] if n.strip()]
+        if len(names) > len(squad["slots"]):
+            return _refuse("too_many_names", "More names than slots", slots=len(squad["slots"]), names=len(names))
+        for slot, name in zip(squad["slots"], names + [""] * len(squad["slots"])):
+            slot["guest_name"] = name
         _changed(op, request)
         return _signed(op, request)
 
@@ -1743,6 +1837,40 @@ def make_app(state: State | None = None) -> web.Application:
         state._touch(op, _actor(request), ["server"], f"server_{action}", revision=False)
         return _reply(op, request)
 
+    async def operation_test(request: web.Request) -> web.Response:
+        """A test before the window (the real ``Testing.control``): on its own server, or on ``spare`` when that is
+        busy (``busy_servers``: slug -> code)."""
+        op = _organised(request)
+        if isinstance(op, web.Response):
+            return op
+        body = await request.json()
+        action, test = body["action"], op.get("test")
+        if action == "start":
+            if test:
+                return _refuse("test_running", f"A test of OP-{op['id']} runs already")
+            if code := state.testable(op):
+                return _refuse(code, f"OP-{op['id']} can't be tested now")
+            servers = [{"id": 2, "slug": "event", "name": "Event"}, {"id": 3, "slug": "spare", "name": "Spare"}]
+            free = next((s for s in servers if s["slug"] not in state.busy_servers), None)
+            if free is None:
+                return _refuse("no_test_server", "No server is free for a test", servers=[
+                    {"slug": s["slug"], "name": s["name"], "code": state.busy_servers[s["slug"]], "reason": "busy"}
+                    for s in servers])
+            op["test"] = {"server": free, "state": "starting", "by": _actor(request), "started_at": state.now,
+                          "ends_at": state.now + timedelta(hours=1)}
+        elif not test:
+            return _refuse("no_test", f"No test of OP-{op['id']} runs")
+        elif action == "extend":
+            test["ends_at"] += timedelta(hours=1)
+        elif op.get("players") and not body.get("confirm"):
+            return _refuse("players_on", f"{op['players']} players are connected", players=op["players"])
+        elif action == "restart":
+            test["state"] = "starting"
+        else:
+            op["test"] = None
+        state._touch(op, _actor(request), ["test"], f"test_{action}", revision=False)
+        return _reply(op, request)
+
     async def correct_attendance(request: web.Request) -> web.Response:
         op = _organised(request)
         if isinstance(op, web.Response):
@@ -1761,6 +1889,22 @@ def make_app(state: State | None = None) -> web.Application:
                 op["ratings"] = [r for r in op["ratings"] if r["person_id"] != person_id]
             entry["status"], entry["corrected_by"] = body["status"], _actor(request)
         state._touch(op, _actor(request), ["attendance"], "attendance_corrected", revision=False)
+        return _reply(op, request)
+
+    async def remove_attendance(request: web.Request) -> web.Response:
+        op = _organised(request)
+        if isinstance(op, web.Response):
+            return op
+        if op["attendance_state"] not in ("reported", "unavailable"):
+            return _refuse("no_report", f"OP-{op['id']} has no attendance report yet")
+        body = await request.json()
+        lines, persons = set(body.get("entry_ids") or []), set(body.get("person_ids") or [])
+        gone = [e for e in op["entries"] if e["id"] in lines or e["person_id"] in persons]
+        if gone:
+            people = {e["person_id"] for e in gone}
+            op["entries"] = [e for e in op["entries"] if e not in gone]
+            op["ratings"] = [r for r in op["ratings"] if r["person_id"] not in people]
+            state._touch(op, _actor(request), ["attendance"], "attendance_removed", revision=False)
         return _reply(op, request)
 
     async def rate(request: web.Request) -> web.Response:
@@ -1942,6 +2086,7 @@ def make_app(state: State | None = None) -> web.Application:
     add.add_delete("/api/operations/{op_id:\\d+}/files/{slot}", remove_file)
     add.add_put("/api/operations/{op_id:\\d+}/images/{slot}", upload_image)
     add.add_put("/api/operations/{op_id:\\d+}/preset", upload_preset)
+    add.add_put("/api/operations/{op_id:\\d+}/preset-compat", upload_compat_preset)
     add.add_put("/api/operations/{op_id:\\d+}/mission", upload_mission)
     add.add_delete("/api/operations/{op_id:\\d+}/mission", clear_mission)
     add.add_post("/api/operations/{op_id:\\d+}/mission/pick", pick_mission)
@@ -1951,6 +2096,8 @@ def make_app(state: State | None = None) -> web.Application:
     add.add_post("/api/operations/{op_id:\\d+}/slots/{slot_id:\\d+}/take", take_slot)
     add.add_post("/api/operations/{op_id:\\d+}/slots/{slot_id:\\d+}/assign", assign_slot)
     add.add_put("/api/operations/{op_id:\\d+}/slots/{slot_id:\\d+}/lock", lock_slot)
+    add.add_put("/api/operations/{op_id:\\d+}/slots/{slot_id:\\d+}/guest", name_guest)
+    add.add_put("/api/operations/{op_id:\\d+}/squads/{squad_id:\\d+}/guests", name_guests)
     add.add_delete("/api/operations/{op_id:\\d+}/slots/{slot_id:\\d+}/holder", remove_holder)
     add.add_put("/api/operations/{op_id:\\d+}/signup", answer)
     add.add_delete("/api/operations/{op_id:\\d+}/signup", leave)
@@ -1969,7 +2116,9 @@ def make_app(state: State | None = None) -> web.Application:
     add.add_post("/api/operations/{op_id:\\d+}/withdraw", withdraw)
     add.add_post("/api/operations/{op_id:\\d+}/end", end_operation)
     add.add_post("/api/operations/{op_id:\\d+}/server", operation_server)
+    add.add_post("/api/operations/{op_id:\\d+}/test", operation_test)
     add.add_put("/api/operations/{op_id:\\d+}/attendance", correct_attendance)
+    add.add_post("/api/operations/{op_id:\\d+}/attendance/remove", remove_attendance)
     add.add_put("/api/operations/{op_id:\\d+}/rating", rate)
     add.add_get("/api/operations/reports/member/{who}", report_member)
     add.add_get("/api/operations/reports/maker/{who}", report_maker)

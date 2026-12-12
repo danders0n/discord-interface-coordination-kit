@@ -49,6 +49,24 @@ async def test_the_report_is_drawn_with_rate_and_edit(organise, guild, fake, clo
     assert any(note.startswith("Obecność na Ibis:") for note in organise.staff.drain())
 
 
+async def test_the_report_goes_below_the_thread_and_leaves_it_alone(organise, guild, fake, clock):
+    """What comes after the mission is added under the discussion: the thread's card is not deleted and posted again
+    as a link."""
+    op = fake.operation("Ibis", status="published", opord=OPORD, author_person_id=1)
+    fake.set_orbat(op["id"], ORBAT)
+    await run(organise)
+    before = await row(organise, op["id"])
+    channel = guild.get_channel(before.channel_id)
+    card = before.messages["card"]
+    at(clock, fake, op["start_at"] + timedelta(hours=4))
+    fake.report(op["id"], [(1, "attended")])
+    await run(organise)
+    drawn = await row(organise, op["id"])
+    assert drawn.messages["card"] == card and "discussion" not in drawn.messages
+    assert [m.id for m in channel.messages[-2:]] == [card, drawn.messages["report"]]
+    assert {k: v for k, v in drawn.messages.items() if k != "report"} == before.messages  # (nothing posted again)
+
+
 async def test_an_attendee_rates_and_the_report_shows_the_average(organise, guild, fake, clock):
     op = await reported(organise, fake, guild, clock)
     pressed = acting(organise, guild, 1)
@@ -88,6 +106,26 @@ async def test_organisers_correct_the_attendance(organise, guild, fake, clock):
     assert said(done) == "2 members are now Excused."
     statuses = {e["person_id"]: e["status"] for e in fake.operations[op["id"]]["entries"]}
     assert statuses[fake.persons["2"]["id"]] == statuses[fake.persons["3"]["id"]] == "excused"
+
+
+async def test_organisers_remove_members_from_the_report(organise, guild, fake, clock):
+    op = await reported(organise, fake, guild, clock)
+    stored = fake.operations[op["id"]]
+    stored["ratings"].append({"person_id": fake.persons["1"]["id"], "stars": 4, "comment": ""})
+    opened = acting(organise, guild, 1)
+    await press(ReportAction(op["id"], "edit"), opened)
+    editor = opened.replies[-1].kwargs["view"]
+    await editor._status(acting(organise, guild, 1), "remove")
+    asked = acting(organise, guild, 1)
+    await editor._members(asked, [guild.members[1], guild.members[2]])
+    assert said(asked) == "Remove from the attendance report for good, with their ratings: <@1>, <@2>?"
+    assert len(stored["entries"]) == 3  # (nothing yet: it asks)
+    sure = acting(organise, guild, 1)
+    await asked.replies[-1].kwargs["view"]._go(sure)
+    assert [e["person_id"] for e in stored["entries"]] == [None] and stored["ratings"] == []  # (the unknown player stays)
+    await run(organise)
+    fields = {f.name: f.value for f in (await report_message(organise, guild, op)).embeds[0].fields}
+    assert "Obecni (1)" not in fields and fields["Grali bez slotu (1)"] == "Ghost"
 
 
 async def test_end_operation_in_the_panel_after_the_start(organise, guild, fake, clock):

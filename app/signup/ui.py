@@ -21,13 +21,14 @@ from app.channel import render
 from app.discord_util import answers, fleeting, reply, services, supervisor_words, thinking
 from app.i18n import t
 from app.links.ui import link_view
+from app.operations.words import dlc_lines
 from app.queued.ui import QUEUED, act_or_queue
 from app.supervisor_client import SupervisorError
 
 T = TypeVar("T")
 TIMEOUT = 15 * 60
 ORBAT_ACTIONS = ("reserve", "maybe", "cant", "leave")  # (taking a slot goes through the squad lists)
-COMING_ACTIONS = ("coming", "cant", "leave")  # (``cant`` is a Zeus operation's Not coming)
+COMING_ACTIONS = ("coming", "maybe", "leave")  # (``maybe`` is a Zeus operation's Maybe coming)
 LISTS = 4  # squad lists under the ORBAT; the fifth row holds the buttons
 PER_LIST = 25  # Discord's options per list
 
@@ -50,11 +51,7 @@ async def words(interaction: discord.Interaction, body: dict[str, Any], done: st
                 ask_link: bool = False) -> tuple[str, discord.ui.View | None]:
     """``done`` with the supervisor's DLC warning; with *Link now* when ``ask_link`` (a slot or *Coming*) and it is
     the member's first sign-up without a Steam link (docs/PLAN.md, *Supervisor: attendance*)."""
-    locale, text = interaction.locale, done
-    missing = (body.get("outcome") or {}).get("missing_dlc") or []
-    if missing:
-        text += "\n" + t("⚠ This mission needs Creator DLC you have no role for: {dlc}.", locale,
-                         dlc=", ".join(str(m) for m in missing))
+    locale, text = interaction.locale, "\n".join([done, *dlc_lines(body, interaction.locale)])
     links = services(interaction).links
     if ask_link and links is not None and await links.ask_at_signup(interaction.user.id):
         text += "\n" + t("Link your Steam account so attendance counts you: press Link now, or use /link.", locale)
@@ -88,15 +85,15 @@ def free(op: dict[str, Any], roles: frozenset[int] | None = None) -> list[tuple[
 
 def buttons(op: dict[str, Any], language: Any, now: datetime) -> discord.ui.View | None:
     """Under the last ORBAT message of a published operation (None otherwise: no buttons). Closed (started): all
-    off. Not open yet: only Maybe, Can't come (Not coming) and Leave work. Full: Coming is off."""
+    off. Not open yet: only Maybe (Maybe coming), Can't come and Leave work. Full: Coming is off."""
     if op["status"] != "published":
         return None
     state, op_id = render.phase(op, now), int(op["id"])
     closed, not_open = state == "closed", state == "not_open"
     full = bool((op.get("signup") or {}).get("full"))
     coming = op["kind"] in render.COMING
-    labels = {"reserve": t("Reserve", language), "maybe": t("Maybe", language), "leave": t("Leave", language),
-              "cant": t("Not coming", language) if coming else t("Can't come", language),
+    labels = {"reserve": t("Reserve", language), "leave": t("Leave", language), "cant": t("Can't come", language),
+              "maybe": t("Maybe coming", language) if coming else t("Maybe", language),
               "coming": t("Coming", language)}
     styles = {"coming": discord.ButtonStyle.success, "leave": discord.ButtonStyle.danger}
     view = discord.ui.View(timeout=None)
@@ -216,7 +213,7 @@ async def press(interaction: discord.Interaction, op_id: int, action: str) -> No
     elif action == "reserve":
         method, args, done, ask = ("answer", (op_id, "reserve"),
                                    t("You are on the reserve list; you'll be offered a freed slot.", locale), False)
-    elif action in ("maybe", "cant", "notcoming"):
+    elif action in ("maybe", "cant", "notcoming"):  # (the last two: a Zeus operation's Not coming of an older message)
         method, args, done, ask = "answer", (op_id, "maybe" if action == "maybe" else "cant"), t("Noted.", locale), False
     elif action == "coming":
         method, args, done, ask = "answer", (op_id, "coming"), t("You are coming. See you there!", locale), True

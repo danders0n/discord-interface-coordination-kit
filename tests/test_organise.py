@@ -12,6 +12,7 @@ from fakes import FakeAttachment, invoke
 from test_channel import at, row, run, stack  # noqa: F401  (stack: a fixture)
 from test_signup import ORBAT, OPORD, PUBLISH, acting, controls, front, moderation_thread, press, said  # noqa: F401
 
+from app.channel import render
 from app.discord_util import on_modal_error
 from app.links.service import LinkService
 from app.operations import ui
@@ -115,7 +116,7 @@ async def test_the_panel_shows_what_the_supervisor_allows(organise, guild, fake)
     text, view = said(opened), opened.replies[-1].kwargs["view"]
     assert text.startswith("**Ibis** · OP-1 · Draft\nStill missing: the OPORD's Situation, the OPORD's Mission.")
     sections = [custom_id.split(":")[-1] for custom_id in controls(view)]
-    assert sections == ["details", "choices", "opord", "orbat", "preset", "mission", "signup", "organisers",
+    assert sections == ["details", "choices", "opord", "images", "orbat", "preset", "mission", "signup", "organisers",
                         "autoend", "submit", "copy", "delete"]  # (no Hold the host any more)
     stranger = acting(organise, guild, 3)
     await press(PanelButton(op["id"]), stranger)
@@ -277,6 +278,16 @@ async def test_a_zeus_operation_picks_a_map_instead_of_a_preset_and_a_mission(or
     assert said(refused) == "That can't be done now; open the panel again to see what can."
 
 
+def test_the_join_link_is_one_discord_takes():
+    def url(page, status="published"):
+        return render.join_url({"status": status, "join": {"page_url": page}})
+
+    assert url("https://example.com/ass/join#op-1/0a") == "https://example.com/ass/join#op-1/0a"
+    assert url("http://localhost:8000/join#op-1/0a") is None and url("https://example.com/" + "x" * 500) is None
+    assert url("https://example.com/join#op-1/0a", "ended") is None and url(None) is None
+    assert render.join_url({"status": "published"}) is None and render.join_url({"status": "published", "join": None}) is None
+
+
 async def test_the_organisers_start_and_stop_the_server_in_the_window(organise, guild, fake, clock):
     """The supervisor never starts an operation's server: in its window the panel's *Server* starts, restarts and
     stops it (act-as), with players on it asks first; the info shows the state; outside the window there is none."""
@@ -308,6 +319,8 @@ async def test_the_organisers_start_and_stop_the_server_in_the_window(organise, 
     await run(organise)
     fields = {f.name: f.value for f in channel.messages[0].embeds[0].fields}
     assert fields["Serwer"] == "Event\n🟢 Działa"
+    join = channel.messages[0].view.children[0]  # the info's link to the supervisor's join page, while it runs
+    assert (join.label, join.url) == ("Dołącz do serwera", f"https://app.test/join#op-{op['id']}/{op['id']:032x}")
     pressed = await panel_press(organise, guild, 1, op["id"], "server")
     assert list(controls(pressed.replies[-1].kwargs["view"])) == [
         f"operation:server:{op['id']}:restart", f"operation:server:{op['id']}:stop"]
@@ -321,9 +334,64 @@ async def test_the_organisers_start_and_stop_the_server_in_the_window(organise, 
     await stop.replies[-1].kwargs["view"]._go(sure)
     assert sure.original_edits[-1]["content"] == "The server is stopped; the operation goes on."
     assert fake.operations[op["id"]]["server_running"] is False
+    await run(organise)
+    assert list(controls(channel.messages[0].view)) == [f"operation:panel:{op['id']}"]  # (no link any more)
     stranger = acting(organise, guild, 3)
     await press(ui.ServerAction(op["id"], "start"), stranger)
     assert said(stranger) == "You don't have the permission for this."
+
+
+async def test_the_organisers_test_the_operation_before_its_window(organise, guild, fake, clock):
+    """The panel's *Test* once the server profile is built: the server it gets, how to join (only in the private
+    answer), Extend, players on, the end; the reasons when no server is free."""
+    op = fake.operation("Raid", author_person_id=1, assembly=clock.now + timedelta(days=2))
+    opened = acting(organise, guild, 1)
+    await press(PanelButton(op["id"]), opened)
+    assert "test" not in [c.split(":")[-1] for c in controls(opened.replies[-1].kwargs["view"])]  # (not built yet)
+    fake.operations[op["id"]]["profile_built"] = True
+    pressed = await panel_press(organise, guild, 1, op["id"], "test")
+    assert said(pressed).startswith("Try the mission and the mods on a server")
+    assert list(controls(pressed.replies[-1].kwargs["view"])) == [f"operation:test:{op['id']}:start"]
+
+    fake.busy_servers = {"event": "players", "spare": "window"}
+    none = acting(organise, guild, 1)
+    await press(ui.TestAction(op["id"], "start"), none)
+    assert said(none) == ("No server is free for a test:\n- Event: players are connected\n"
+                          "- Spare: an operation is about to begin there")
+    fake.busy_servers = {"event": "players"}
+    started = acting(organise, guild, 1)
+    await press(ui.TestAction(op["id"], "start"), started)
+    ends = int((clock.now + timedelta(hours=1)).timestamp())
+    assert said(started) == (f"🟡 The test is starting on Spare\nIt ends at <t:{ends}:t> (<t:{ends}:R>).\n"
+                             "Event is busy, so the test runs on another server.\n"
+                             "Address: `play.test:2402`\nPassword: ``se`cret``")
+    assert list(controls(started.replies[-1].kwargs["view"])) == [f"operation:test:{op['id']}:extend"]  # (starting)
+    assert ("POST", "/api/operations/{op_id}/test", "1") in fake.acted
+    await run(organise)
+    stored = await row(organise, op["id"])
+    assert "se`cret" not in str(vars(stored)) and "play.test" not in str(vars(stored))  # (the feed has no password)
+
+    fake.operations[op["id"]]["test"]["state"] = "running"
+    fake.operations[op["id"]]["players"] = 4
+    pressed = await panel_press(organise, guild, 1, op["id"], "test")
+    assert said(pressed).startswith("🟢 The test runs on Spare")
+    assert list(controls(pressed.replies[-1].kwargs["view"])) == [
+        f"operation:test:{op['id']}:{action}" for action in ("restart", "extend", "stop")]
+    longer = acting(organise, guild, 1)
+    await press(ui.TestAction(op["id"], "extend"), longer)
+    assert f"<t:{ends + 3600}:t>" in said(longer)
+    stop = acting(organise, guild, 1)
+    await press(ui.TestAction(op["id"], "stop"), stop)
+    assert said(stop) == "4 players are on the server. Stop it anyway?" and fake.operations[op["id"]]["test"]
+    sure = acting(organise, guild, 1)
+    await stop.replies[-1].kwargs["view"]._go(sure)
+    assert sure.original_edits[-1]["content"] == "The test ended." and fake.operations[op["id"]]["test"] is None
+    late = acting(organise, guild, 1)
+    await press(ui.TestAction(op["id"], "extend"), late)
+    assert said(late) == "No test of this operation runs."
+    stranger = acting(organise, guild, 3)
+    await press(ui.TestAction(op["id"], "start"), stranger)
+    assert said(stranger) == "That no longer exists."  # (a draft is not shown to others)
 
 
 async def test_the_organisers_hear_at_the_assembly_when_the_server_is_still_stopped(organise, guild, fake, clock):
@@ -466,6 +534,41 @@ async def test_an_organiser_assigns_a_member_to_a_slot(organise, guild, fake):
     assert "HQ" not in [option.label for option in tools.children[0].options]  # (a squad without slots: nothing to pick)
 
 
+async def test_an_organiser_types_who_comes_for_another_group(organise, guild, fake):
+    fake.groups = [{"id": 7, "acronym": "3RD", "name": "3rd Rangers"}]
+    op = fake.operation("Ibis", kind="guest", host_group_id=7, how_to_join="ts3", status="published", opord=OPORD, author_person_id=1)
+    fake.set_orbat(op["id"], "# Alpha\nLead\n# Bravo @3RD\nSL\nRifleman x2\n")
+    bravo = fake.operations[op["id"]]["squads"][1]
+    tools = SlotTools(acting(organise, guild, 1), fake.out(fake.operations[op["id"]], fake.persons["1"]))
+    assert [(o.label, o.description) for o in tools.children[0].options] == [("Alpha", None), ("Bravo", "3RD")]
+    await tools._squad(acting(organise, guild, 1), bravo["id"])
+    assert [c.label for c in tools.children[2:]] == ["Paste names"]
+    asked = acting(organise, guild, 1)
+    await tools._names(asked, bravo["id"])
+    modal, saved = modal_of(asked), acting(organise, guild, 1)
+    submit(modal, text="Kowalski\n\nNowak\n")
+    await modal.on_submit(saved)
+    assert said(saved) == "Saved." and [s["guest_name"] for s in bravo["slots"]] == ["Kowalski", "Nowak", ""]
+    await tools._slot(acting(organise, guild, 1), bravo["slots"][1]["id"])
+    assert [c.label for c in tools.children[2:]] == ["Name", "Paste names"]  # (nothing to lock or assign)
+    asked = acting(organise, guild, 1)
+    await tools._name(asked, bravo["slots"][1]["id"])
+    modal = modal_of(asked)
+    assert modal.text.default == "Nowak"  # (as the paste left it)
+    submit(modal, text="")
+    await modal.on_submit(acting(organise, guild, 1))
+    assert [s["guest_name"] for s in bravo["slots"]] == ["Kowalski", "", ""]
+    asked, saved = acting(organise, guild, 1), acting(organise, guild, 1)
+    await tools._names(asked, bravo["id"])
+    modal = modal_of(asked)
+    submit(modal, text="a\nb\nc\nd")
+    try:
+        await modal.on_submit(saved)
+    except Exception as exc:  # noqa: BLE001
+        await on_modal_error(modal, saved, exc)
+    assert said(saved) == "4 names for 3 slots: write the squad's slots in the ORBAT first."
+
+
 # ---------------------------------------------------------------- files and the list
 
 
@@ -488,6 +591,39 @@ async def test_files_are_uploaded_in_the_operations_channel(organise, guild, fak
     elsewhere = acting(organise, guild, 1, 12345)
     await invoke(cog.preset, cog, elsewhere, file=FakeAttachment("ibis.html", preset.encode()))
     assert said(elsewhere) == "Use this in an operation's channel or its thread."
+
+
+DLC_PRESET = b'<tr data-type="ModContainer"></tr><tr data-type="DlcContainer"></tr>'
+
+
+async def test_a_preset_without_the_dlc(organise, guild, fake):
+    """A modset with a Creator DLC may have a second preset: asked for, uploaded and drawn next to the first."""
+    op = fake.operation("Ibis", author_person_id=1)
+    await run(organise)
+    channel = guild.get_channel((await row(organise, op["id"])).channel_id)
+    cog = OperationCog(organise)
+    none = acting(organise, guild, 1, channel.id)
+    await invoke(cog.preset, cog, none, file=FakeAttachment("c.html", b"x"), players="preset_compat")
+    assert said(none) == "The operation's preset has no Creator DLC, so it needs no preset without the DLC."
+    assert "compat" not in ui.panel_sections(fake.out(fake.operations[op["id"]], fake.persons["1"]))
+    first = acting(organise, guild, 1, channel.id)
+    await invoke(cog.preset, cog, first, file=FakeAttachment("ibis.html", DLC_PRESET))
+    assert said(first).endswith("⚠ The preset needs S.O.G. Prairie Fire: add a preset without the DLC for players who "
+                                "don't own it (not required).")
+    out = fake.out(fake.operations[op["id"]], fake.persons["1"])
+    out["my"]["actions"] = [a for a in out["my"]["actions"] if a not in ("preset", "mission")]  # (frozen)
+    assert "compat" in ui.panel_sections(out)
+
+    modal = modal_of(await panel_press(organise, guild, 1, op["id"], "compat"))
+    modal.file._values = [FakeAttachment("ibis.html", b'<tr data-type="ModContainer"></tr>' * 2)]
+    saved = acting(organise, guild, 1)
+    await modal.on_submit(saved)
+    assert said(saved) == "Preset saved: 2 mods."  # (nothing waits for an approval: it never reaches the server)
+    await run(organise)
+    message = channel.get_partial_message((await row(organise, op["id"])).messages["preset"])._find()
+    assert message.text.endswith("\nZ DLC: ibis.html\nBez DLC: compat-ibis.html")
+    files = message.edits[-1]["attachments"] if message.edits else message.kwargs["files"]
+    assert [f.filename for f in files] == ["ibis.html", "compat-ibis.html"]
 
 
 async def test_the_panel_takes_the_preset_and_the_mission_as_files(organise, guild, fake):
@@ -526,8 +662,24 @@ async def test_the_preset_and_mission_buttons_follow_the_supervisors_actions(org
     out = fake.out(fake.operations[op["id"]], fake.persons["1"])
     out["my"]["actions"] = [a for a in out["my"]["actions"] if a not in ("preset", "mission")]  # (frozen)
     assert {"preset", "mission"}.isdisjoint(ui.panel_sections(out))
-    text, _view = ui.panel(out, "en-US")
-    assert "/operation image" in text
+    assert "images" in ui.panel_sections(out)  # (the images are files too: also in the quiet period)
+
+
+@pytest.mark.parametrize("kind", ["zeus", "training", "internal"])
+async def test_the_panel_takes_the_banner_and_the_map_image(organise, guild, fake, kind):
+    op = fake.operation("Night", kind=kind, author_person_id=1)
+    assert "images" in ui.panel_sections(fake.out(fake.operations[op["id"]], fake.persons["1"]))
+    modal = modal_of(await panel_press(organise, guild, 1, op["id"], "images"))
+    empty = acting(organise, guild, 1)
+    await modal.on_submit(empty)
+    assert said(empty) == "Attach a banner or a map image."
+    modal.fields["banner"]._values = [FakeAttachment("banner.png", b"png")]
+    modal.fields["map"]._values = [FakeAttachment("map.jpg", b"jpg")]
+    saved = acting(organise, guild, 1)
+    await modal.on_submit(saved)
+    assert said(saved) == "Saved." and {"banner", "map"} <= set(fake.operations[op["id"]]["files"])
+    again = modal_of(await panel_press(organise, guild, 1, op["id"], "images"))
+    assert again.children[0].description == "There is one: a new file replaces it."
 
 
 async def test_operations_lists_the_coming_ones_with_the_members_place(organise, guild, fake, clock):

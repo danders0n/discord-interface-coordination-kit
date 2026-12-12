@@ -20,6 +20,7 @@ TIMEOUT = aiohttp.ClientTimeout(total=30)
 UPLOAD_TIMEOUT = aiohttp.ClientTimeout(total=600)  # a mission of a few hundred MB, on the same machine
 SERVER_TIMEOUT = aiohttp.ClientTimeout(total=180)  # an operation's server: a graceful stop, then a start
 SERVER_ACTIONS = ("start", "stop", "restart")
+TEST_ACTIONS = ("start", "restart", "extend", "stop")
 # The stream sends a keep-alive every 15 s: a minute of silence means the connection is dead.
 STREAM_TIMEOUT = aiohttp.ClientTimeout(total=None, sock_connect=30, sock_read=60)
 ACT_AS_HEADER = "X-Act-As"
@@ -275,8 +276,10 @@ class SupervisorClient:
         except (aiohttp.ClientError, TimeoutError) as exc:
             raise self._unreachable(exc) from exc
 
-    async def set_operation_discord(self, op_id: int, **plumbing: str | None) -> dict[str, Any]:
-        """The bot's plumbing (``channel_url``, ``thread_url``): fields left out stay, None clears one."""
+    async def set_operation_discord(self, op_id: int, **plumbing: str | bool | None) -> dict[str, Any]:
+        """The bot's plumbing (``channel_url``, ``thread_url``): fields left out stay, None clears one.
+        ``channel_lost=True`` (capability ``operation_channel_lost``): the channel was deleted by hand; the
+        supervisor clears both links and shows staff an Attention item until a new ``channel_url``."""
         return await self.request("PUT", f"/api/operations/{int(op_id)}/discord", json=plumbing)
 
     # ---------------------------------------------------------------- sign-ups and offers (act-as)
@@ -404,12 +407,23 @@ class SupervisorClient:
             return await self.request("DELETE", f"{path}/holder", act_as=act_as)
         return await self.request("POST", f"{path}/assign", act_as=act_as, json={"person_id": int(person_id)})
 
+    async def name_guest(self, act_as: int, op_id: int, slot_id: int, name: str) -> dict[str, Any]:
+        """An organiser's: who comes in a slot of another group's squad, by name ("" clears it)."""
+        return await self.request("PUT", f"/api/operations/{int(op_id)}/slots/{int(slot_id)}/guest", act_as=act_as,
+                                  json={"name": name})
+
+    async def name_guests(self, act_as: int, op_id: int, squad_id: int, names: list[str]) -> dict[str, Any]:
+        """An organiser's: the names of another group's whole squad, from its first slot; the rest are emptied."""
+        return await self.request("PUT", f"/api/operations/{int(op_id)}/squads/{int(squad_id)}/guests", act_as=act_as,
+                                  json={"names": names})
+
     # ---------------------------------------------------------------- files (act-as)
 
     async def upload(self, act_as: int, op_id: int, slot: str, filename: str, content: bytes) -> dict[str, Any]:
-        """``preset``, ``mission`` or an image slot (``map``, ``banner``): the operation, with the file's report
-        (``files.preset``, ``mission.report``, ``warnings``)."""
-        path = {"preset": "preset", "mission": "mission"}.get(slot, f"images/{_segment(slot)}")
+        """``preset``, ``preset_compat``, ``mission`` or an image slot (``map``, ``banner``): the operation, with the
+        file's report (``files.preset``, ``mission.report``, ``warnings``)."""
+        path = {"preset": "preset", "preset_compat": "preset-compat", "mission": "mission"}.get(
+            slot, f"images/{_segment(slot)}")
         form = aiohttp.FormData()
         form.add_field("file", content, filename=filename, content_type="application/octet-stream")
         return await self.request("PUT", f"/api/operations/{int(op_id)}/{path}", act_as=act_as, data=form,
@@ -438,10 +452,23 @@ class SupervisorClient:
         return await self.request("POST", f"/api/operations/{int(op_id)}/server", act_as=act_as,
                                   json={"action": action, "confirm": confirm}, timeout=SERVER_TIMEOUT)
 
+    async def operation_test(self, act_as: int, op_id: int, action: str, confirm: bool = False) -> dict[str, Any]:
+        """Test the operation before its window (``start``, ``restart``, ``extend``, ``stop``): its event profile on its
+        own server, or on a free one of the supervisor's list (409 ``no_test_server`` with why each ``servers`` entry is
+        busy). Players: as :meth:`operation_server`. Not queued either."""
+        assert action in TEST_ACTIONS
+        return await self.request("POST", f"/api/operations/{int(op_id)}/test", act_as=act_as,
+                                  json={"action": action, "confirm": confirm}, timeout=SERVER_TIMEOUT)
+
     async def correct_attendance(self, act_as: int, op_id: int, person_ids: list[int], status: str) -> dict[str, Any]:
         """``attended``, ``no_show`` or ``excused`` for these persons (one missing from the report is added)."""
         return await self.request("PUT", f"/api/operations/{int(op_id)}/attendance", act_as=act_as,
                                   json={"person_ids": [int(p) for p in person_ids], "status": status})
+
+    async def remove_attendance(self, act_as: int, op_id: int, person_ids: list[int]) -> dict[str, Any]:
+        """These persons' lines leave the report for good, with their ratings (one who isn't in it is passed over)."""
+        return await self.request("POST", f"/api/operations/{int(op_id)}/attendance/remove", act_as=act_as,
+                                  json={"person_ids": [int(p) for p in person_ids]})
 
     async def rate(self, act_as: int, op_id: int, stars: int, comment: str) -> dict[str, Any]:
         return await self.request("PUT", f"/api/operations/{int(op_id)}/rating", act_as=act_as,

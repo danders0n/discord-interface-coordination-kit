@@ -14,10 +14,10 @@ has not yet run against the real one; that is the release step (*Next* in the pl
 - **Roster:** pushes the server's members and roles to the supervisor (at start, daily, and on every join, leave,
   rename or role change). The supervisor makes accounts from them by its Discord roles table.
 - **Operation channels:** every operation, whether made on Discord or in the app, gets a channel in the operations
-  category. It holds the info, the OPORD, the preset, the ORBAT with its sign-up buttons (or *Coming* / *Not coming*
+  category. It holds the info, the OPORD, the preset, the ORBAT with its sign-up buttons (or *Coming* / *Maybe coming*
   for Zeus and training), and later the attendance report. It is marked DRAFT or WAITING FOR APPROVAL until
   published; then it gets a discussion thread and an announcement. When the operation is cancelled or over, it moves
-  to a quarter's archive category, and old quarters move into the database.
+  to a quarter's archive category (the newest at the top), and old quarters move into the database.
 - **Members:** sign up with the buttons or `/slot`, take freed slots offered by DM, rate missions, link Steam with
   `/link`, see `/operations`, `/attendance`, `/profile`, `/mission-maker` and `/group`.
 - **Organisers:** *Create operation* on the header opens the wizard; *Organiser panel* under each operation opens the
@@ -64,7 +64,7 @@ copy .env.example .env      # then fill it in, see below
    Put each channel and role into `.env` by **name or id**. A name is quicker; an id survives renames (turn on
    Developer Mode in *Settings → Advanced*, then right-click → *Copy ID*). A name that matches nothing, or more than
    one channel or role, is reported in the staff log.
-4. Staff commands (`/reload`, `/links`, `/privacy-erase`, `/attendance-report`) are hidden from everyone but admins
+4. Staff commands (`/reload`, `/restore-channel`, `/links`, `/privacy-erase`, `/attendance-report`) are hidden from everyone but admins
    at first. In *Server Settings → Integrations → the bot*, allow them for the staff roles. The bot or the
    supervisor still checks every use.
 
@@ -143,6 +143,7 @@ Reminding members who haven't linked is manual by default: bot admins send one w
 | `/privacy-erase` | staff (Manage users in the app) | erase a member, in the app and in the bot |
 | `/links remind`, `/links reminders` | bot admins | Steam link reminders |
 | `/reload` | bot admins | apply a changed `.env` |
+| `/restore-channel` | bot admins | make again an operation's channel that was deleted by hand (the bot does not do it by itself) |
 | `/update status`, `check`, `now`, `restart`, `back` | bot admins | update or restart the bot (see *Update*) |
 
 ## Run as a service (NSSM)

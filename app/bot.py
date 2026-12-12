@@ -37,7 +37,7 @@ from app.notices.service import Notices
 from app.operations.feed import Feed
 from app.operations.cog import OperationCog
 from app.operations.header import Header
-from app.operations.ui import CreateOperation, PanelAction, PanelButton, ServerAction, expired
+from app.operations.ui import CreateOperation, PanelAction, PanelButton, ServerAction, TestAction, expired
 from app.privacy.cog import PrivacyCog
 from app.queued.service import Queue
 from app.queued.ui import Teller
@@ -241,6 +241,11 @@ class EventBot(commands.Bot):
             await self.services.channels.message_deleted(payload.channel_id, set(payload.message_ids))
             await self.services.channels.header.deleted(payload.channel_id, set(payload.message_ids))
 
+    async def on_guild_channel_delete(self, channel: discord.abc.GuildChannel) -> None:
+        """An operation's channel deleted by hand: lost, not made again (app/channel/service.py)."""
+        if self._ours(channel.guild) and self.services.channels is not None:
+            await self.services.channels.channel_deleted(channel.id)
+
     async def on_member_remove(self, member: discord.Member) -> None:
         if self._ours(member.guild) and not member.bot:
             await self.services.roster.member_left(roster_member(member, member.guild.id))
@@ -248,7 +253,7 @@ class EventBot(commands.Bot):
     async def setup_hook(self) -> None:
         await self.tree.set_translator(Translator())
         self.add_dynamic_items(LinkNow, SignupAction, SquadList, RoleList, OfferAction, ApprovalAction,
-                               CreateOperation, PanelButton, PanelAction, ServerAction, ReportAction,
+                               CreateOperation, PanelButton, PanelAction, ServerAction, TestAction, ReportAction,
                                UpdateButton)  # outlive a restart
         self.tree.on_error = on_app_command_error
         install_error_handlers()

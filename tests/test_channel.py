@@ -192,6 +192,30 @@ async def test_an_operation_is_archived_after_its_end(stack, guild, fake, clock)
     assert (await row(stack, op["id"])).archived_at is not None
 
 
+async def test_the_newest_operation_is_at_the_top_of_an_archive_category(stack, guild, fake, clock):
+    made = {}
+    for title, days in (("Second", 8), ("First", 5), ("Third", 11)):
+        day = clock.now + timedelta(days=days)
+        made[title] = fake.operation(title, status="published", assembly_at=day, start_at=day + timedelta(minutes=30))
+    await run(stack)
+    channels = {t: guild.get_channel((await row(stack, op["id"])).channel_id) for t, op in made.items()}
+    events = channels["First"].category
+    assert [c for c in events.channels if c in channels.values()] == [channels[t] for t in ("First", "Second", "Third")]
+    for title in ("Second", "Third", "First"):
+        fake.change(made[title]["id"], status="cancelled")
+        await run(stack)
+    archive = channels["First"].category
+    newest_first = [channels[t] for t in ("Third", "Second", "First")]
+    assert archive is not events and archive.channels == newest_first
+    # an archive from before this order (or channels moved by hand), and one that isn't the bot's: at the next start
+    other = await guild.create_text_channel("notes", category=archive)
+    for position, channel in enumerate([other, *reversed(newest_first)]):
+        channel.position = position
+    await stack.channels.refresh_all()
+    await settle(stack.channels)
+    assert archive.channels == [*newest_first, other]
+
+
 async def test_a_reset_redraws_and_what_is_missing_is_gone(stack, guild, fake):
     published = fake.operation("Published", status="published")
     draft = fake.operation("Draft")
@@ -371,3 +395,86 @@ async def test_an_operation_live_event_wakes_the_feed(stack, fake):
     assert live.kinds == ("operation",)
     live.handle(StreamEvent("operation", {"id": 1}, "fake:1"))
     assert stack.feed._wake.is_set()
+
+
+# ---------------------------------------------------------------- a channel deleted by hand
+
+
+async def test_a_channel_deleted_by_hand_is_lost_until_a_bot_admin_restores_it(stack, guild, fake):
+    from conftest import ADMIN
+    from fakes import FakeInteraction, FakeMember, FakeRole, invoke
+
+    from app.admin.cog import AdminCog
+
+    await stack.supervisor.refresh_info()  # (the capability: operation_channel_lost)
+    op = fake.operation("Ibis", status="published")
+    await run(stack)
+    drawn = await row(stack, op["id"])
+    channel = guild.get_channel(drawn.channel_id)
+    assert drawn.thread_id and set(fake.operations[op["id"]]["discord"]) == {"channel_url", "thread_url"}
+    stack.staff.drain()
+    await channel.delete()
+    await stack.channels.channel_deleted(channel.id)  # (on_guild_channel_delete)
+    await settle(stack.channels)
+    lost = await row(stack, op["id"])
+    assert lost.lost_at is not None and (lost.channel_id, lost.thread_id, lost.messages) == (None, None, {})
+    assert set(fake.operations[op["id"]]["discord"]) == {"channel_lost"}  # both links cleared
+    assert any("usunięto ręcznie" in note for note in stack.staff.drain())
+    channels = set(guild.channel_map)
+    fake.change(op["id"], title="Ibis II")
+    await run(stack)
+    await stack.channels.refresh_all()
+    await settle(stack.channels)
+    assert set(guild.channel_map) == channels  # not made again
+    assert set(fake.operations[op["id"]]["discord"]) == {"channel_lost"}
+
+    cog = AdminCog(stack)
+    admin = FakeMember(30, "admin", roles=[FakeRole(ADMIN)])
+    guild.members[30] = admin
+    asking = FakeInteraction(stack, admin, discord.Locale.british_english, guild=guild)
+    assert [c.value for c in await cog.restore_choices(asking, "ibis")] == [str(op["id"])]
+    await invoke(cog.restore_channel, cog, asking, operation=str(op["id"]))
+    back = await row(stack, op["id"])
+    assert back.lost_at is None and guild.get_channel(back.channel_id) is not None
+    assert asking.replies[-1].content == f"The channel is made again: <#{back.channel_id}>."
+    await run(stack)
+    assert set(fake.operations[op["id"]]["discord"]) == {"channel_url", "thread_url"}  # (the flag cleared)
+    assert await cog.restore_choices(asking, "") == []
+    again = FakeInteraction(stack, admin, discord.Locale.british_english, guild=guild)
+    await invoke(cog.restore_channel, cog, again, operation=str(op["id"]))
+    assert again.replies[-1].content.startswith("No operation with a deleted channel")
+
+
+async def test_a_channel_deleted_while_the_bot_was_away_is_lost_at_the_next_redraw(stack, guild, fake):
+    await stack.supervisor.refresh_info()
+    op = fake.operation("Ibis")
+    await run(stack)
+    channel = guild.get_channel((await row(stack, op["id"])).channel_id)
+    await channel.delete()
+    await stack.channels.refresh_all()
+    await settle(stack.channels)
+    assert (await row(stack, op["id"])).lost_at is not None and channel.id not in guild.channel_map
+    assert set(fake.operations[op["id"]]["discord"]) == {"channel_lost"}
+
+
+async def test_the_bots_own_deletions_and_an_older_supervisor(stack, guild, fake):
+    """A draft deleted in the app loses its channel without being *lost*; a supervisor without the capability
+    isn't sent ``channel_lost`` (the channel still isn't made again)."""
+    draft = fake.operation("Draft")
+    await run(stack)
+    channel_id = (await row(stack, draft["id"])).channel_id
+    fake.delete_operation(draft["id"])
+    await run(stack)
+    await stack.channels.channel_deleted(channel_id)
+    assert (await row(stack, draft["id"])).lost_at is None
+
+    fake.capabilities.remove("operation_channel_lost")
+    await stack.supervisor.refresh_info()
+    op = fake.operation("Ibis")
+    await run(stack)
+    channel = guild.get_channel((await row(stack, op["id"])).channel_id)
+    await channel.delete()
+    await stack.channels.channel_deleted(channel.id)
+    await run(stack)
+    assert (await row(stack, op["id"])).lost_at is not None and channel.id not in guild.channel_map
+    assert "channel_lost" not in fake.operations[op["id"]]["discord"]

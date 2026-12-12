@@ -380,7 +380,7 @@ Step 5 (2026-11-22):
 - **`app/queued/`, not `app/queue/`** (no name like the standard library's `queue`).
 - **A row is a client method and its arguments**, not a kind with its own call: `QUEUEABLE` lists the client methods
   that may wait (`answer`, `leave`, `take_slot`, `accept_offer`, `decline_offer`, `rate`, `correct_attendance`,
-  `approve_request`, `reject_request`, `update_operation`, `set_opord`, `set_organisers`, `set_orbat`,
+  `remove_attendance`, `approve_request`, `reject_request`, `update_operation`, `set_opord`, `set_organisers`, `set_orbat`,
   `operation_step`, `cancel_operation`, `end_operation`), replayed as `getattr(client, method)(member, *args)`
   through `Roster.as_member`. So the organiser panel's `write()` takes the method and its arguments instead of a
   lambda (the revision read among them, for `If-Match`), and needs no table of kinds.

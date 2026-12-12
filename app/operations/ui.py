@@ -365,8 +365,12 @@ class PanelButton(discord.ui.DynamicItem[discord.ui.Button], template=r"operatio
         await reply(interaction, content, view=view)
 
 
-def panel_view(op_id: int, language: Any) -> discord.ui.View:
+def panel_view(op_id: int, language: Any, join: str | None = None) -> discord.ui.View:
+    """Under the info: *Join the server* (``join``: the supervisor's page; Discord's link buttons don't take
+    ``steam://``) while there is one, and the *Organiser panel*."""
     view = discord.ui.View(timeout=None)
+    if join:
+        view.add_item(discord.ui.Button(label=t("Join the server", language), url=join, emoji="🎮"))
     view.add_item(PanelButton(op_id, t("Organiser panel", language)))
     return view
 
@@ -381,10 +385,16 @@ def panel_sections(op: dict[str, Any]) -> list[str]:
         shown += ["details", "choices"]
     if "opord" in actions:
         shown.append("opord")
+    if "files" in actions:  # (the banner and the map image: every kind, Zeus and training too)
+        shown.append("images")
     if "orbat" in actions or ("slots" in actions and kind not in render.COMING):
         shown.append("orbat")
     # (frozen in the quiet period: not offered; zeus / training: a map on the base profile instead)
     shown += [a for a in ("preset", "mission", "map") if a in actions]
+    if "files" in actions and compat_wanted(op):  # (never on the host: also in the quiet period)
+        shown.append("compat")
+    if "test" in actions and "server" not in actions:  # (before the window; a supervisor without tests never says it)
+        shown.append("test")
     if "edit" in actions:
         shown += ["signup"] + (["limit", "roles"] if kind in render.COMING else []) + (
             ["minimum"] if kind == "zeus" else []) + (
@@ -398,6 +408,14 @@ def panel_sections(op: dict[str, Any]) -> list[str]:
     return shown
 
 
+def compat_wanted(op: dict[str, Any]) -> bool:
+    """The operation's preset has a Creator DLC, so it may have a second one without it: there is one, or the
+    supervisor reminds of it (an older one knows neither). Zeus and training have staff's."""
+    return op["kind"] not in render.COMING and (
+        "preset_compat" in (op.get("files") or {})
+        or any(w.get("code") == "no_compat_preset" for w in op.get("warnings") or []))
+
+
 def _status(status: str, locale: Any) -> str:
     return {"draft": t("Draft", locale), "pending": t("Waiting for approval", locale),
             "published": t("Published", locale), "ended": t("Ended", locale),
@@ -409,6 +427,8 @@ def warning_words(warning: dict[str, Any], locale: Any) -> str:
     return {"missing_dlc": t("The mission needs Creator DLC the preset lacks: {detail}", locale, detail=detail),
             "no_preset": t("The mission needs mods, but there is no preset: {detail}", locale, detail=detail),
             "missing_mods": t("The preset lacks mods the mission needs: {detail}", locale, detail=detail),
+            "no_compat_preset": t("The preset needs {detail}: add a preset without the DLC for players who don't own it "
+                                  "(not required).", locale, detail=detail),
             "mission_error": t("The mission has errors: {detail}", locale, detail=detail)}.get(
         str(warning.get("code")), detail)
 
@@ -435,12 +455,13 @@ def panel(op: dict[str, Any], locale: Any) -> tuple[str, discord.ui.View]:
                 lines.append(t("⚠ {slot} ({squad}): {member} lost the role it needs.", locale, slot=slot["name"],
                                squad=squad["name"], member=render.person(slot["holder"])))
     if "files" in actions:
-        lines.append("-# " + t("Images: /operation image in the operation's channel. A mission over Discord's upload "
-                               "limit goes onto the server another way, then Mission picks it by name. The server "
-                               "and the base are set in the app.", locale))
-    labels = {"server": t("Server", locale),
+        lines.append("-# " + t("A mission over Discord's upload limit goes onto the server another way, then Mission "
+                               "picks it by name. The server and the base are set in the app.", locale))
+    labels = {"server": t("Server", locale), "test": t("Test", locale),
               "details": t("Details", locale), "choices": t("Type and groups", locale), "opord": t("OPORD", locale),
+              "images": t("Images", locale),
               "orbat": t("ORBAT", locale), "preset": t("Preset", locale), "mission": t("Mission", locale),
+              "compat": t("Preset without the DLC", locale),
               "map": t("Map", locale), "signup": t("Sign-up start", locale),
               "minimum": t("Minimum to go ahead", locale), "limit": t("Sign-up limit", locale),
               "join": t("How to join", locale), "author": t("Author", locale),
@@ -523,23 +544,119 @@ def server_done(action: str, locale: Any) -> str:
             "stop": t("The server is stopped; the operation goes on.", locale)}[action]
 
 
-async def control_server(interaction: discord.Interaction, op_id: int, action: str, confirm: bool = False) -> bool:
+async def ask_players(interaction: discord.Interaction, exc: SupervisorError, action: str,
+                      go: Callable[[discord.Interaction], Awaitable[str]]) -> None:
+    """Players are on (409 ``players_on``): a question whose button does it (``go``); any other refusal goes up to the
+    error handler."""
+    if exc.code != "players_on":
+        raise exc
+    players = (exc.body or {}).get("players") if isinstance(exc.body, dict) else None
+    question = t("{players} players are on the server. Stop it anyway?", interaction.locale, players=players or "?") \
+        if action == "stop" else t("{players} players are on the server. Restart it anyway?", interaction.locale,
+                                   players=players or "?")
+    await reply(interaction, question, view=ConfirmServer(interaction, action, go))
+
+
+async def control_server(interaction: discord.Interaction, op_id: int, action: str) -> bool:
     """Start, stop or restart the operation's server in the member's name; with players on, asks first (a button
-    that sends it again with ``confirm``). True when it was done. Other refusals go up to the error handler."""
-    client, locale = services(interaction).supervisor, interaction.locale
+    that sends it again with ``confirm``). True when it was done."""
+    async def send(press: discord.Interaction, confirm: bool) -> str:
+        client = services(press).supervisor
+        await act(press, lambda me: client.operation_server(me, op_id, action, confirm))
+        return server_done(action, press.locale)
+
     try:
-        await act(interaction, lambda me: client.operation_server(me, op_id, action, confirm))
+        await reply(interaction, await send(interaction, False))
     except SupervisorError as exc:
-        if exc.code != "players_on" or confirm:
-            raise
-        players = (exc.body or {}).get("players") if isinstance(exc.body, dict) else None
-        question = t("{players} players are on the server. Stop it anyway?", locale, players=players or "?") \
-            if action == "stop" else t("{players} players are on the server. Restart it anyway?", locale,
-                                       players=players or "?")
-        await reply(interaction, question, view=ConfirmServer(interaction, op_id, action))
+        await ask_players(interaction, exc, action, lambda press: send(press, True))
         return False
-    await reply(interaction, server_done(action, locale))
     return True
+
+
+def test_text(op: dict[str, Any], locale: Any) -> str:
+    """The operation's test before its window (``test``): where it runs, until when and how to join it. Private: the
+    answer read in the organiser's name has the password, the bot's own copy never."""
+    test = op.get("test")
+    if not test:
+        return t("Try the mission and the mods on a server before the operation. The test stops on its own, and the "
+                 "statistics don't count it.", locale)
+    name = render.plain((test.get("server") or {}).get("name") or "?")
+    ends = datetime.fromisoformat(test["ends_at"])
+    words = {"stopped": "⚪ " + t("The test's server is stopped: {server}", locale, server=name),
+             "starting": "🟡 " + t("The test is starting on {server}", locale, server=name),
+             "stopping": "🟡 " + t("The test's server is stopping: {server}", locale, server=name)}
+    lines = [words.get(str(test.get("state")), "🟢 " + t("The test runs on {server}", locale, server=name)),
+             t("It ends at {time} ({left}).", locale, time=render.ts(ends, "t"), left=render.ts(ends, "R"))]
+    if test.get("own_server") is False:
+        own = render.plain((op.get("server") or {}).get("name") or "?")
+        lines.append(t("{own} is busy, so the test runs on another server.", locale, own=own))
+    if test.get("address"):
+        lines.append(t("Address: {address}", locale, address=f"`{test['address']}:{test.get('port')}`"))
+    elif test.get("port"):
+        lines.append(t("Port: {port}", locale, port=f"`{test['port']}`"))
+    if test.get("password"):
+        lines.append(t("Password: {password}", locale, password=f"``{test['password']}``"))
+    return "\n".join(lines)
+
+
+def test_view(op: dict[str, Any], locale: Any) -> discord.ui.View:
+    """*Start test*; while one runs Restart, Extend and Stop (only Extend while its server starts or stops)."""
+    test = op.get("test")
+    view = discord.ui.View(timeout=None)
+    if not test:
+        view.add_item(TestAction(op["id"], "start", t("Start test", locale), discord.ButtonStyle.success))
+        return view
+    moving = test.get("state") in ("starting", "stopping")
+    if not moving:
+        view.add_item(TestAction(op["id"], "restart", t("Restart test", locale)))
+    view.add_item(TestAction(op["id"], "extend", t("Extend test", locale)))
+    if not moving:
+        view.add_item(TestAction(op["id"], "stop", t("End test", locale), discord.ButtonStyle.danger))
+    return view
+
+
+async def control_test(interaction: discord.Interaction, op_id: int, action: str) -> None:
+    """Start, restart, extend or end the operation's test in the member's name; with players on, asks first."""
+    async def send(press: discord.Interaction, confirm: bool) -> dict[str, Any]:
+        client = services(press).supervisor
+        return await act(press, lambda me: client.operation_test(me, op_id, action, confirm))
+
+    async def sure(press: discord.Interaction) -> str:
+        op = await send(press, True)
+        return test_text(op, press.locale) if op.get("test") else t("The test ended.", press.locale)
+
+    try:
+        op = await send(interaction, False)
+    except SupervisorError as exc:
+        await ask_players(interaction, exc, action, sure)
+        return
+    if op.get("test"):
+        await reply(interaction, test_text(op, interaction.locale), view=test_view(op, interaction.locale))
+    else:
+        await reply(interaction, t("The test ended.", interaction.locale))
+
+
+class TestAction(discord.ui.DynamicItem[discord.ui.Button],
+                 template=r"operation:test:(?P<op>\d+):(?P<action>start|restart|extend|stop)"):
+    """Start / Restart / Extend / End the operation's test, in the panel's *Test*."""
+
+    __test__ = False  # (not a pytest class)
+
+    def __init__(self, op_id: int, action: str, label: str = "",
+                 style: discord.ButtonStyle = discord.ButtonStyle.secondary) -> None:
+        super().__init__(discord.ui.Button(label=label or action, style=style,
+                                           custom_id=f"operation:test:{op_id}:{action}"))
+        self.op_id, self.action = op_id, action
+
+    @classmethod
+    async def from_custom_id(cls, interaction: discord.Interaction, item: discord.ui.Button,
+                             match: Any) -> TestAction:
+        return cls(int(match["op"]), match["action"])
+
+    @answers
+    async def callback(self, interaction: discord.Interaction) -> None:
+        await thinking(interaction)
+        await control_test(interaction, self.op_id, self.action)
 
 
 class ServerAction(discord.ui.DynamicItem[discord.ui.Button],
@@ -565,11 +682,12 @@ class ServerAction(discord.ui.DynamicItem[discord.ui.Button],
 
 
 class ConfirmServer(discord.ui.View):
-    """Players are on: stop or restart anyway."""
+    """Players are on: stop or restart anyway (``go`` does it and gives the words)."""
 
-    def __init__(self, interaction: discord.Interaction, op_id: int, action: str) -> None:
+    def __init__(self, interaction: discord.Interaction, action: str,
+                 go: Callable[[discord.Interaction], Awaitable[str]]) -> None:
         super().__init__(timeout=TIMEOUT)
-        self.op_id, self.action = op_id, action
+        self.go = go
         label = t("Stop anyway", interaction.locale) if action == "stop" else t("Restart anyway", interaction.locale)
         button = discord.ui.Button(label=label, style=discord.ButtonStyle.danger)
         button.callback = self._go
@@ -577,10 +695,9 @@ class ConfirmServer(discord.ui.View):
 
     async def _go(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer()  # (finish() edits the question)
-        client = services(interaction).supervisor
-        await act(interaction, lambda me: client.operation_server(me, self.op_id, self.action, True))
+        done = await self.go(interaction)
         self.stop()
-        await finish(interaction, server_done(self.action, interaction.locale))
+        await finish(interaction, done)
 
 
 class PanelAction(discord.ui.DynamicItem[discord.ui.Button],
@@ -616,6 +733,10 @@ class PanelAction(discord.ui.DynamicItem[discord.ui.Button],
         """The operation's server in its window: its state and what can be done with it now."""
         await reply(interaction, server_text(op, interaction.locale), view=server_view(op, interaction.locale))
 
+    async def _test(self, interaction: discord.Interaction, op: dict[str, Any]) -> None:
+        """A test before the window: the one that runs, or its start."""
+        await reply(interaction, test_text(op, interaction.locale), view=test_view(op, interaction.locale))
+
     async def _details(self, interaction: discord.Interaction, op: dict[str, Any]) -> None:
         await interaction.response.send_modal(DetailsModal(interaction, op=op))
 
@@ -633,10 +754,20 @@ class PanelAction(discord.ui.DynamicItem[discord.ui.Button],
 
         await reply(interaction, t("ORBAT", interaction.locale), view=OrbatTools(interaction, op))
 
+    async def _images(self, interaction: discord.Interaction, op: dict[str, Any]) -> None:
+        from app.operations.files import ImageModal  # (the files' own module; it uses this one)
+
+        await interaction.response.send_modal(ImageModal(interaction, op))
+
     async def _preset(self, interaction: discord.Interaction, op: dict[str, Any]) -> None:
         from app.operations.files import PresetModal  # (the files' own module; it uses this one)
 
         await interaction.response.send_modal(PresetModal(interaction, op))
+
+    async def _compat(self, interaction: discord.Interaction, op: dict[str, Any]) -> None:
+        from app.operations.files import PresetModal
+
+        await interaction.response.send_modal(PresetModal(interaction, op, "preset_compat"))
 
     async def _mission(self, interaction: discord.Interaction, op: dict[str, Any]) -> None:
         from app.operations.files import MissionModal

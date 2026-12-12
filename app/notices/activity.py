@@ -151,7 +151,12 @@ def _file(x: _Line) -> list[str]:
     fields = {"by": x.by, "operation": x.operation}
     if slot == "preset" and action == "set":
         return [t("{by} uploaded the preset {name} for {operation}.", language, name=x.text(x.get("name")), **fields)]
+    if slot == "preset_compat" and action == "set":
+        return [t("{by} uploaded the preset without the DLC {name} for {operation}.", language,
+                  name=x.text(x.get("name")), **fields)]
     wordings = {("preset", "removed"): t("{by} removed the preset of {operation}.", language, **fields),
+                ("preset_compat", "removed"): t("{by} removed the preset without the DLC of {operation}.", language,
+                                                **fields),
                 ("map", "set"): t("{by} uploaded the map of {operation}.", language, **fields),
                 ("map", "removed"): t("{by} removed the map of {operation}.", language, **fields),
                 ("banner", "set"): t("{by} uploaded the banner of {operation}.", language, **fields),
@@ -192,6 +197,23 @@ def _simple(key: str) -> Callable[[_Line], list[str]]:
 def _cancelled(x: _Line) -> list[str]:
     return [t("{by} cancelled {operation}. Reason: {reason}", x.language, by=x.by, operation=x.operation,
               reason=x.text(x.get("reason")))]
+
+
+def _moved(x: _Line) -> list[str]:
+    """Staff moved it while it was under way (``operations.override``): the times changed, the window followed them
+    or ended (``window_ended``: it comes again at the new times)."""
+    changes = "; ".join(f"{_label(c['field'], x.language)} {_value(x, c['field'], c.get('old'))} → "
+                        f"{_value(x, c['field'], c.get('new'))}" for c in x["changes"]) or "—"
+    line = t("{by} moved {operation} while it was under way: {changes}.", x.language, by=x.by, operation=x.operation,
+             changes=changes)
+    if x.get("window_ended"):
+        line += " " + t("Its window ended; it comes again at the new times.", x.language)
+    return [line + " " + t("Reason: {reason}", x.language, reason=x.text(x.get("reason")))]
+
+
+def _cancelled_late(x: _Line) -> list[str]:
+    return [t("{by} cancelled {operation} after it was over: its attendance and ratings no longer count. Reason: "
+              "{reason}", x.language, by=x.by, operation=x.operation, reason=x.text(x.get("reason")))]
 
 
 def _requirements_missed(x: _Line) -> list[str]:
@@ -244,6 +266,39 @@ def _server_failed(x: _Line) -> list[str]:
               operation=x.operation, reason=x.text(x.get("reason")))]
 
 
+def _test(x: _Line) -> list[str]:
+    """A test before the window: started, restarted, extended or stopped by hand, or ended by the supervisor (``how``)."""
+    action, server = x.get("action"), x.text(x.get("server"))
+    if action == "start":
+        line = t("{by} started a test of {operation} on {server}, until {when}.", x.language, by=x.by,
+                 operation=x.operation, server=server, when=x.when(x.get("until"), "t"))
+    elif action == "restart":
+        line = t("{by} restarted the test of {operation} on {server}.", x.language, by=x.by, operation=x.operation,
+                 server=server)
+    elif action == "extend":
+        line = t("{by} extended the test of {operation} on {server} until {when}.", x.language, by=x.by,
+                 operation=x.operation, server=server, when=x.when(x.get("until"), "t"))
+    elif action == "stop":
+        line = t("{by} ended the test of {operation} on {server}.", x.language, by=x.by, operation=x.operation,
+                 server=server)
+    else:
+        how = {"time": t("its time was up", x.language), "window": t("an operation is about to begin", x.language),
+               "cancelled": t("the operation was cancelled", x.language),
+               "archived": t("the server was archived", x.language),
+               "replaced": t("the server was started with another profile", x.language)}
+        line = t("The test of {operation} on {server} ended: {how}.", x.language, operation=x.operation, server=server,
+                 how=how.get(str(x.get("how")), x.text(x.get("how"))))
+    if x.get("players"):
+        line += " " + t(("{count} player was connected.", "{count} players were connected."), x.language,
+                        count=int(x["players"]))
+    return [line]
+
+
+def _test_failed(x: _Line) -> list[str]:
+    return [t("The test of {operation} on {server} did not start for {by}: {reason}", x.language, by=x.by,
+              operation=x.operation, server=x.text(x.get("server")), reason=x.text(x.get("reason")))]
+
+
 # ---------------------------------------------------------------- the ORBAT and sign-ups
 
 
@@ -285,8 +340,10 @@ def _left(x: _Line) -> list[str]:
 
 def _list_name(x: _Line, status: str) -> str:
     language = x.language
-    return {"maybe": t("Maybe", language), "reserve": t("Reserve list", language), "coming": t("Coming", language),
-            "cant": t("Not coming", language) if x.get("kind") in COMING else t("Can't come", language)}[status]
+    coming = x.get("kind") in COMING
+    return {"maybe": t("Maybe coming", language) if coming else t("Maybe", language),
+            "reserve": t("Reserve list", language), "coming": t("Coming", language),
+            "cant": t("Not coming", language) if coming else t("Can't come", language)}[status]
 
 
 def _answered(x: _Line) -> list[str]:
@@ -345,6 +402,19 @@ def _assigned(x: _Line) -> list[str]:
               slot=x.text(x["slot"]), operation=x.operation)]
 
 
+def _guest(x: _Line) -> list[str]:
+    fields = {"by": x.by, "slot": x.text(x["slot"]), "operation": x.operation}
+    if not x["named"]:
+        return [t("{by} cleared the name in {slot} in {operation}.", x.language, **fields)]
+    return [t("{by} typed who comes in {slot} in {operation}.", x.language, **fields)]
+
+
+def _guests(x: _Line) -> list[str]:
+    return [t(("{by} typed who comes in {squad} in {operation}: {count} name.",
+               "{by} typed who comes in {squad} in {operation}: {count} names."), x.language, by=x.by,
+              squad=x.text(x["squad"]), operation=x.operation, count=int(x["count"]))]
+
+
 def _removed(x: _Line) -> list[str]:
     return [t("{by} took {member} out of {slot} in {operation}.", x.language, by=x.by, member=x.who(x["person"]),
               slot=x.text(x["slot"]), operation=x.operation)]
@@ -362,6 +432,12 @@ def _corrected(x: _Line) -> list[str]:
     return [t("{by} corrected the attendance of {operation}: {members} → {status}.", x.language, by=x.by,
               operation=x.operation, members=x.persons(x["persons"]),
               status=render.status_name(x["status"], x.language))]
+
+
+def _attendance_removed(x: _Line) -> list[str]:
+    who = [*(x.who(p) for p in x["persons"]), *(render.plain(name) for name in x["players"])]  # (a player: by in-game name)
+    return [t("{by} removed from the attendance of {operation}: {members}.", x.language, by=x.by, operation=x.operation,
+              members=", ".join(who) or "—")]
 
 
 def _confirmed(x: _Line) -> list[str]:
@@ -397,15 +473,17 @@ WORDINGS: dict[str, Callable[[_Line], list[str]]] = {
     "operation.opord": _opord, "operation.organisers": _organisers, "operation.file": _file,
     "operation.mission": _mission, "operation.published": _published, "operation.submitted": _simple("submitted"),
     "operation.withdrawn": _simple("withdrawn"), "operation.cancelled": _cancelled, "operation.deleted": _deleted,
-    "operation.ended": _ended, "operation.extended": _extended, "operation.profile_build": _simple("profile_build"),
+    "operation.moved": _moved, "operation.cancelled_late": _cancelled_late, "operation.ended": _ended, "operation.extended": _extended, "operation.profile_build": _simple("profile_build"),
     "operation.server": _server, "operation.server_failed": _server_failed,
+    "operation.test": _test, "operation.test_failed": _test_failed,
     "operation.profile_built": _simple("profile_built"), "operation.signup_opened": _simple("signup_opened"),
     "operation.signup_closed": _simple("signup_closed"), "operation.requirements_missed": _requirements_missed,
     "orbat.set": _orbat_set, "orbat.cleared": _orbat_cleared, "slot.took": _took, "slot.left": _left,
     "signup.answered": _answered, "signup.placed": _placed, "signup.freed": _freed, "offer.made": _offer_made,
     "offer.declined": _offer_declined, "offer.expired": _offer_expired, "slot.locked": _locked,
-    "slot.assigned": _assigned, "slot.removed": _removed,
-    "attendance.corrected": _corrected, "attendance.confirmed": _confirmed, "attendance.rated": _rated,
+    "slot.assigned": _assigned, "slot.removed": _removed, "slot.guest": _guest, "slot.guests": _guests,
+    "attendance.corrected": _corrected, "attendance.removed": _attendance_removed,
+    "attendance.confirmed": _confirmed, "attendance.rated": _rated,
     "link.removed": _link_removed, "account.renamed": _renamed,
 }
 

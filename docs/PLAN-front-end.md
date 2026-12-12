@@ -95,12 +95,12 @@ warning about keeping "event" and "reservation" apart is dropped.
 | Feed | `GET /api/operations/changes?after=<seq>` returns whole operations, oldest first. The bot stores the last `seq` in `bot_state` only after each change is drawn (or queued for a batched redraw that is itself durable). A tombstone deletes the draft channel. `reset: true` means: redraw everything listed and treat operations missing from it as gone. |
 | Echo | No skipping: the bot draws its own changes again. Drawing is idempotent (`sync.py` edits a message only when its content differs), and the redraw is batched, so the cost is small and a crash between a call and its redraw loses nothing. |
 | Cache | An in-memory map of the last operation read per id, filled at start-up from `GET /api/operations?upcoming=true` and kept current by the feed. It is never the truth: a lost cache is rebuilt the same way. |
-| Render | `render.py` builds the same messages as today from the operation JSON: info embed, **OPORD** (five paragraphs, one message each, split at 2000 characters, the images attached), preset, ORBAT or sign-up list (from the supervisor's slots and lists), report, thread card / link last. Files (preset, images) come from `GET /api/operations/{id}/files/{name}` and are cached on disk by hash. |
+| Render | `render.py` builds the same messages as today from the operation JSON: info embed, **OPORD** (five paragraphs, one message each, split at 2000 characters, the images attached), preset, ORBAT or sign-up list (from the supervisor's slots and lists), thread card / link, then the report below it (decided 2026-12-06: what comes after the mission is added under the link, which stays). Files (preset, images) come from `GET /api/operations/{id}/files/{name}` and are cached on disk by hash. |
 | Channel lifecycle | Draft → channel in the events category marked DRAFT; pending → WAITING FOR APPROVAL; published → public, read-only, thread made, announcement posted; times or host group changed → renamed (queued, 2 per 10 min); cancelled → CANCELLED and archived at once; tombstone (a deleted draft) → channel deleted. Overwrites follow the organisers (persons → Discord ids) and the Discord roles whose app role holds `operations.manage` or `operations.approve` (from `meta`). |
 | Plumbing back | After making the channel or thread, `PUT /api/operations/{id}/discord` (`channel_url`, `thread_url`). |
 | Header | The calendar of the next `calendar_days` from the cache; edited when one of its operations changes. |
 | Announcement | On publish, in the announcements channel, mentioning the announcement role and the climate's role (from `meta`); edited on change and cancel. |
-| Order | `order.py` as today, by the operations' start. |
+| Order | `order.py` as today, by the operations' start; in an archive category the newest first (2026-12-04). |
 
 ### Pings the bot schedules
 
@@ -374,7 +374,8 @@ drawing went in together: the kept channel code depended on the deleted `EventSe
 - **Render** (`app/channel/render.py`): the info embed from the JSON (`kind_name`, climate role or name, host and
   invited groups, author, times, sign-up state, the preset's mods and Creator DLC names, the mission), the OPORD as
   one message per written paragraph (`situation` ... `command`, each split past 2000 characters; nothing written: one
-  message saying so), the banner and the map with the first, the preset message, the thread link. Files are fetched
+  message saying so), the banner and the map with the first, the preset message, the thread link, the report under
+  it (`sync.LAST`: the card is kept when only the report is new). Files are fetched
   once per content to `<data>/files/<operation>/<hash>/<name>`; a fetch that fails schedules `draw_retry` a minute on.
 - **Header:** the calendar from `operation_channel` (published, starting within `calendar_days`), without *Create
   operation* until the wizard returns; a header is recognised by being the bot's message with an embed.
@@ -494,7 +495,9 @@ The rest of this plan's phase 4.
   autocomplete (read at most every 30 s). The panel's *Preset* and *Mission* (decided 2026-11-19; shown for the
   `preset` / `mission` actions, so not in the quiet period's freeze) open a modal with a File Upload field
   (`app/operations/files.py`, shared with the commands); *Mission* also takes the file name of a mission already on
-  the server, which is how one over Discord's upload limit is set. Images stay with `/operation image`. No upload
+  the server, which is how one over Discord's upload limit is set. The panel's *Images* (decided 2026-12-06; shown
+  for the `files` action, every kind, Zeus and training too) opens a modal with two optional File Upload fields, the
+  banner and the map image, as `/operation image` (`files.set_images`, `ImageModal`). No upload
   sends `If-Match` (as the commands); no URL download.
 - **`/operations`:** the published operations of the next `calendar_days` from `GET /api/operations?upcoming=true` in
   the member's name, with their place (`my.place`) and the channel link.
@@ -738,6 +741,74 @@ Asked by the owner, with the supervisor's matching change (its `docs/PLAN-operat
   window is under way.
 - The fake supervisor drops `hold`. Tests: `tests/test_organise.py` (the panel's sections, the old *hold* button,
   the server field).
+
+### Operation tweaks V
+
+Asked by the owner (grilled 2026-12-03); the decisions and steps are in the supervisor's
+`docs/PLAN-operation-tweaks.md`. Built here so far:
+
+- **Step 1, remove from the attendance (2026-12-03):** *Remove from the report* is the last choice of *Edit
+  attendance*'s status list. After the members are picked it asks (`ConfirmRemove`), then `remove_attendance`
+  (`POST /api/operations/{id}/attendance/remove` with `person_ids`, act-as, queueable): the lines and the ratings are
+  deleted for good. An unknown player has no member to pick: those lines are removed in the app. The staff log words
+  `attendance.removed` (`persons`, and `players` by in-game name).
+- **Step 2, join the server (2026-12-03):** while the server runs the operation, the info message has the link button
+  *Join the server* (`render.join_url`, `panel_view`). It opens the supervisor's page (`join.page_url`, a secret
+  address) with the Steam link, since Discord's link buttons don't take `steam://`. The server's start and stop are
+  changes in the feed, so the button comes and goes by itself. The bot never gets the game password. No capability is
+  required: an older supervisor sends no `join`, and there is no button. Nor is there one for an address without a
+  domain, which Discord would refuse together with the message.
+- **Step 3, the compatibility preset (2026-12-04):** a modset with a Creator DLC may have a second preset
+  (`files.preset_compat`), a file for the players without the DLC. The channel's preset message has both files with
+  *With the DLC* / *Without the DLC*. It is uploaded with the panel's *Preset without the DLC* (its own button, since
+  it stays when *Preset* is frozen in the quiet period) or `/operation preset players:`. The button is there when the
+  supervisor reminds of it (`no_compat_preset`) or there is one, so an older supervisor shows none. A sign-up answers
+  with `compat_dlc` as a hint (`words.dlc_lines`), in place of the DLC warning.
+- **Step 4, names in another group's slots (2026-12-04):** the slot tools also list other groups' squads, with only
+  *Name* (a slot) and *Paste names* (the squad, filled from its first slot). The board shows the names after the slots
+  (`render.typed_name`: escaped, never a mention). `render.ours` stays what members sign up for. An older supervisor
+  sends no `guest_name`, and those squads are not listed then. Not queued while the supervisor is down, like the other
+  slot tools.
+- **Step 7, a test before the window (2026-12-04):** the panel's *Test* (a button of its own, not in *Server*, which is
+  the window's) is there when `my.actions` has `test`: before the quiet period, once the server profile is built. It
+  shows the test that runs (`test_text`: the server, the end, how to join) with the persistent `TestAction` buttons
+  *Restart*, *Extend* and *End*, else *Start test*. `operation_test` (`POST /api/operations/{id}/test`, act-as) is not
+  queued. The password is only in the answer read in the organiser's name, shown to them alone: the feed's `test` has
+  none, so the bot stores none. When no server is free the answer says why for each (`no_test_server`). The staff log
+  words `operation.test` and `operation.test_failed`. An older supervisor never offers `test`, so no capability is
+  asked for.
+- **Maybe coming (2026-12-04):** a Zeus or training operation's buttons are *Coming*, *Maybe coming* (`maybe`) and
+  *Leave*. It holds no place and works when the operation is full. *Not coming* answers from before are listed while
+  there are any, and an old message's button still sends `cant`. It needs the supervisor of the same day: an older one
+  refuses `maybe` there.
+- **The archive's order (2026-12-04):** in an archive category the newest operation is at the top (`order.py`,
+  `archive=True`), and a channel that isn't an operation's is under them. The events category keeps the soonest first.
+  The archive categories that exist are put in order at the bot's next start.
+
+### Operation overrides (2026-12-12)
+
+The supervisor's TODO2 item 4 (its `docs/PLAN-operation-overrides.md`, *For the bot*): staff may move an operation's
+times while it is under way and cancel it after its end (console only), and the bot reports a channel deleted by
+hand.
+
+- **A channel deleted by hand** while its operation is open (draft, pending, published) is *lost*
+  (`operation_channel.lost_at`, migration 0004): seen at once (`EventBot.on_guild_channel_delete` ->
+  `OperationChannels.channel_deleted`) or, after the bot was away, at the next redraw (the channel id no longer
+  found). The bot's own deletions don't count: a deleted draft is `gone_at` first, an exported one archived. The
+  channel is **not made again** (staff deleted it on purpose; the operation is cancelled or moved in the app). The
+  supervisor gets `channel_lost: true` on `PUT .../discord` (only with the `operation_channel_lost` capability; it
+  clears both links and shows staff an Attention item), and the staff log a line. Meanwhile the info, the OPORD
+  and the sign-up buttons are nowhere; the announcement loses its link; reminders and pings go by DM (`ping()`
+  without a thread).
+- **`/restore-channel operation:`** (bot admins; autocomplete lists the lost ones) makes it again at once; its new
+  `channel_url` clears the flag in the supervisor. The staff log hears who did it.
+- **`moved`** notice (the slot holders and those Coming): a ping in the thread with the new assembly, start, length
+  and the reason (by DM when there is no thread). The staff log words `operation.moved` (the changed times, whether
+  the window ended, the reason) and `operation.cancelled_late`. A late cancel tells no member: the supervisor sends
+  no notice for it.
+- Not required at start-up (an older supervisor sends no `moved` and takes no `channel_lost`). Tests:
+  `tests/test_channel.py` (lost, away, restore, the bot's own deletions, an older supervisor),
+  `tests/test_signup.py` (the `moved` ping), `tests/test_activity.py`.
 
 ### Next
 

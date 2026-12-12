@@ -121,10 +121,12 @@ async def test_squads_other_groups_fill_show_without_a_sign_up(front, guild, fak
     op = published(fake, kind="guest", host_group_id=7, how_to_join="ts3",
                    orbat="# Ours\nLead\n# Theirs < Ours @3rd\nSL\nRifleman x2\n# Platoon HQ @3RD\n")
     assert [s["name"] for s in fake.operations[op["id"]]["squads"]] == ["Ours", "Theirs", "Platoon HQ"]
+    fake.operations[op["id"]]["squads"][1]["slots"][1]["guest_name"] = "<@1> *Jan* @everyone"
     await run(front)
     channel = await channel_of(front, guild, op)
     board = "\n".join(texts(channel))
-    assert "**Theirs** · *3RD zapisuje się na nią u siebie*\n`1.` SL\n`2.` Rifleman\n`3.` Rifleman" in board
+    assert ("**Theirs** · *3RD zapisuje się na nią u siebie*\n`1.` SL\n"
+            "`2.` Rifleman — \\<@\u200b1\\> \\*Jan\\* @\u200beveryone\n`3.` Rifleman") in board  # (a name, never a mention)
     assert "**Platoon HQ** · *3RD zapisuje się na nią u siebie*" in board  # (no slots written: still shown)
     assert "Zajęte sloty: **0/1**" in board and "inne grupy: 3" in board
     squads = controls(channel.messages[-2].view)[f"squad:{op['id']}:0"]
@@ -133,6 +135,18 @@ async def test_squads_other_groups_fill_show_without_a_sign_up(front, guild, fak
     cog = SlotCog(front)
     await invoke(cog.take, cog, taken, slot=str(slots(fake, op)["Theirs/SL"]))
     assert said(taken) == "Another group fills that squad in its own sign-up."
+
+
+async def test_a_sign_up_says_which_dlc_the_member_has_no_role_for(front, guild, fake):
+    op = fake.operation("Ibis", status="published")
+    fake.set_orbat(op["id"], ORBAT)
+    await run(front)
+    channel, cog = await channel_of(front, guild, op), SlotCog(front)
+    fake.outcome = {"missing_dlc": ["Global Mobilization"], "compat_dlc": ["S.O.G. Prairie Fire"]}
+    taken = acting(front, guild, 3, channel.id)
+    await invoke(cog.take, cog, taken, slot=str(slots(fake, op)["Alpha/Rifleman"]))
+    assert "⚠ This mission needs Creator DLC you have no role for: Global Mobilization." in said(taken)
+    assert "You have no role for S.O.G. Prairie Fire: if you don't own it, load the preset without the DLC" in said(taken)
 
 
 async def test_a_press_and_a_sign_up_in_the_app_both_show_and_a_taken_slot_is_refused(front, guild, fake):
@@ -199,6 +213,25 @@ async def test_a_zeus_operation_counts_coming_and_turns_coming_off_when_full(fro
     late = acting(front, guild, 2)
     await press(SignupAction(op["id"], "coming"), late)
     assert said(late) == "The operation is full."
+
+
+async def test_a_zeus_operation_is_answered_with_coming_or_maybe_coming(front, guild, fake):
+    op = published(fake, kind="zeus", orbat="", signup_limit=1)
+    await run(front)
+    view = (await channel_of(front, guild, op)).messages[-2].view
+    assert [(b.custom_id.split(":")[-1], b.label) for b in controls(view).values()] == \
+        [("coming", "Będę"), ("maybe", "Może będę"), ("leave", "Wypisz się")]
+    await press(SignupAction(op["id"], "coming"), acting(front, guild, 1))
+    maybe = acting(front, guild, 2)
+    await press(SignupAction(op["id"], "maybe"), maybe)  # (full or not)
+    assert said(maybe) == "Noted."
+    await run(front)
+    board = "\n".join(texts(await channel_of(front, guild, op)))
+    assert "**Będę** (1/1)\n<@1>" in board and "**Może będę** (1)\n<@2>" in board and "Nie będę" not in board
+    await press(SignupAction(op["id"], "cant"), acting(front, guild, 2))  # a message of before still has Not coming
+    await run(front)
+    board = "\n".join(texts(await channel_of(front, guild, op)))
+    assert "**Może będę** (0)" in board and "**Nie będę** (1)\n<@2>" in board
 
 
 async def test_a_zeus_operation_lists_coming_by_specialist_role(front, guild, fake):
@@ -379,6 +412,27 @@ async def test_cancelled_slot_lost_and_activity_notices(front, guild, fake):
     staff = front.staff.drain()  # (each line starts with the time it happened)
     assert [s.partition(" ")[2] for s in staff] == [
         "OP-1 Ibis: @anna took Alpha / Lead", f"<@1> zajmuje Alpha / Lead w **Ibis** (<#{channel_row.channel_id}>)."]
+
+
+async def test_a_moved_notice_pings_those_taking_part_and_goes_by_dm_without_a_channel(front, guild, fake):
+    op = published(fake)
+    ids = slots(fake, op)
+    fake.sign(op["id"], 1, slot_id=ids["Bravo/Medic"])
+    await run(front)
+    data = {"key": "OP-1", "title": "Ibis", "reason": "Server down", "assembly_at": "2026-11-21T18:30:00+00:00",
+            "start_at": "2026-11-21T19:00:00+00:00", "duration_minutes": 150}
+    fake.notice("moved", operation_id=op["id"], persons=[1], data=data)
+    await front.notices.run_once()
+    thread = guild.get_thread((await row(front, op["id"])).thread_id)
+    assert thread.sent[-1].text == ("Ibis ma nowe godziny: zbiórka <t:1795285800:f>, start <t:1795287600:f>, czas "
+                                    "trwania 2 h 30 min. Powód: Server down <@1>")
+    channel = guild.get_channel((await row(front, op["id"])).channel_id)  # the channel deleted by hand: a DM
+    await channel.delete()
+    await front.channels.channel_deleted(channel.id)
+    fake.notice("moved", operation_id=op["id"], persons=[1], data=data | {"reason": None})
+    await front.notices.run_once()
+    dm = guild.members[1].dms[-1].text
+    assert dm.startswith("Ibis ma nowe godziny:") and "Powód" not in dm
 
 
 async def test_a_cancelled_operations_ping_reaches_its_archived_thread(front, guild, fake):

@@ -5,7 +5,9 @@
 is open; *Edit attendance* is always there. Both carry the operation id (they work after a restart), read the
 operation in the member's name and go only as far as its ``my.actions`` allow (``rate``, ``correct``): the
 supervisor decides who attended, who may rate and who corrects. The editor picks a status, then the members (a
-member picker, so the 25-option limit of a list doesn't matter, and someone missing from the report can be added)."""
+member picker, so the 25-option limit of a list doesn't matter, and someone missing from the report can be added).
+*Remove from the report* is among the statuses and asks first: it deletes the members' lines and their ratings. Players
+without a Discord member can't be picked, so their lines are removed in the app."""
 
 from __future__ import annotations
 
@@ -15,12 +17,13 @@ from typing import Any
 import discord
 
 from app.channel import render
-from app.discord_util import answers, reply, services, thinking
+from app.discord_util import answers, finish, reply, services, thinking
 from app.i18n import t
 from app.operations.ui import TIMEOUT, person_ids, read
 from app.queued.ui import QUEUED, act_or_queue
 
 CORRECTABLE = ("attended", "no_show", "excused")
+REMOVE = "remove"  # no status of the supervisor's: the lines go
 
 
 def report_buttons(op: dict[str, Any], language: Any, now: datetime) -> discord.ui.View:
@@ -104,7 +107,8 @@ class Editor(discord.ui.View):
         super().__init__(timeout=TIMEOUT)
         self.op_id, self.status, locale = op_id, None, interaction.locale
         pick = discord.ui.Select(placeholder=t("Status", locale), options=[
-            discord.SelectOption(label=render.status_name(value, locale), value=value) for value in CORRECTABLE])
+            *(discord.SelectOption(label=render.status_name(value, locale), value=value) for value in CORRECTABLE),
+            discord.SelectOption(label=t("Remove from the report", locale), value=REMOVE, emoji="🗑️")])
         pick.callback = lambda i, select=pick: self._status(i, select.values[0])
         self.add_item(pick)
         who = discord.ui.UserSelect(placeholder=t("Members", locale), max_values=25)
@@ -124,9 +128,33 @@ class Editor(discord.ui.View):
         persons = await person_ids(interaction, members)
         if persons is None:
             return
+        if self.status == REMOVE:
+            listed = ", ".join(f"<@{member.id}>" for member in members)
+            await reply(interaction, t("Remove from the attendance report for good, with their ratings: {members}?", locale,
+                                       members=listed), view=ConfirmRemove(interaction, self.op_id, persons))
+            return
         status = self.status
         done = t(("{count} member is now {status}.", "{count} members are now {status}."), locale,
                  count=len(persons), status=render.status_name(status, locale))
         if await act_or_queue(interaction, "correct_attendance", self.op_id, persons, status,
                               done=done) is not QUEUED:
             await reply(interaction, done)
+
+
+class ConfirmRemove(discord.ui.View):
+    """Removing lines can't be undone (the minutes are gone): asked first."""
+
+    def __init__(self, interaction: discord.Interaction, op_id: int, persons: list[int]) -> None:
+        super().__init__(timeout=TIMEOUT)
+        self.op_id, self.persons = op_id, persons
+        button = discord.ui.Button(label=t("Remove", interaction.locale), style=discord.ButtonStyle.danger)
+        button.callback = self._go
+        self.add_item(button)
+
+    async def _go(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer()  # (finish() edits the question)
+        done = t("Removed from the attendance report.", interaction.locale)
+        answer = await act_or_queue(interaction, "remove_attendance", self.op_id, self.persons, done=done)
+        self.stop()
+        if answer is not QUEUED:
+            await finish(interaction, done)

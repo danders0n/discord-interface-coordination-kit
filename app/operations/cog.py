@@ -41,11 +41,15 @@ class OperationCog(commands.Cog):
         return row.operation_id
 
     @operation.command(name="preset", description="Set the operation's Arma 3 Launcher preset (.html)")
-    @app_commands.describe(file="The preset exported from the Arma 3 Launcher")
-    async def preset(self, interaction: discord.Interaction, file: discord.Attachment) -> None:
+    @app_commands.describe(file="The preset exported from the Arma 3 Launcher",
+                           players="For players without the Creator DLC: the preset with the compatibility mods")
+    @app_commands.choices(players=[
+        app_commands.Choice(name=app_commands.locale_str("With the DLC"), value="preset"),
+        app_commands.Choice(name=app_commands.locale_str("Without the DLC"), value="preset_compat")])
+    async def preset(self, interaction: discord.Interaction, file: discord.Attachment, players: str = "preset") -> None:
         op_id = await self._here(interaction)
         if op_id is not None:
-            await files.set_preset(interaction, op_id, file)
+            await files.set_preset(interaction, op_id, file, "preset_compat" if players == "preset_compat" else "preset")
 
     @operation.command(name="image", description="Set the OPORD's banner or map image")
     @app_commands.describe(file="A PNG, JPG or WEBP image", slot="Banner (above the OPORD) or map")
@@ -53,13 +57,8 @@ class OperationCog(commands.Cog):
                                 app_commands.Choice(name=app_commands.locale_str("Map"), value="map")])
     async def image(self, interaction: discord.Interaction, file: discord.Attachment, slot: str = "banner") -> None:
         op_id = await self._here(interaction)
-        if op_id is None:
-            return
-        if file.size > files.MAX_IMAGE:
-            await reply(interaction, t("That file is too large.", interaction.locale))
-            return
-        await files.upload(interaction, op_id, slot if slot in ("banner", "map") else "banner", file)
-        await reply(interaction, t("Saved.", interaction.locale))
+        if op_id is not None:
+            await files.set_images(interaction, op_id, {slot if slot in ("banner", "map") else "banner": file})
 
     @operation.command(name="mission", description="Set the operation's mission: upload a .pbo, or pick one on the "
                                                    "server")
@@ -100,8 +99,10 @@ class OperationCog(commands.Cog):
             if op.get("status") != "published" or assembly is None or (assembly - now).days >= days:
                 continue
             place = (op.get("my") or {}).get("place") or {}
+            of_kind = names | {"maybe": t("Maybe coming", locale), "cant": t("Not coming", locale)} \
+                if op["kind"] in render.COMING else names
             mine = t("your slot: {slot}", locale, slot=render.plain(place["slot"])) if place.get("slot") else \
-                names.get(place.get("list") or "", "")
+                of_kind.get(place.get("list") or "", "")
             row = await s.channels.row(int(op["id"]))
             link = f" · <#{row.channel_id}>" if row is not None and row.channel_id else ""
             lines.append(f"{render.ts(assembly, 'f')} · {render.plain(render.op_kind(op, locale))} · "

@@ -1,6 +1,7 @@
 """The panel's ORBAT section (docs/PLAN-front-end.md, *Commands and buttons*; docs/PLAN.md, *ORBAT format*): write
 or paste the ORBAT in its text form, take a shared template, save one, rename or delete one's own, and the
-organisers' slot tools (lock, unlock, remove the holder, assign a member). The supervisor parses the text and keeps
+organisers' slot tools (lock, unlock, remove the holder, assign a member; in another group's squad only the names of
+who comes). The supervisor parses the text and keeps
 holders in matching slots (the others go to the top of the reserve list); its problems come back by line."""
 
 from __future__ import annotations
@@ -16,6 +17,9 @@ from app.operations.ui import TIMEOUT, TextModal, person_ids, read, write
 from app.signup.ui import act
 
 
+GUEST_NAME = 60  # the supervisor's longest typed name
+
+
 def summary(answer: dict[str, Any], locale: Any) -> str:
     """What was saved, squad by squad, so a squad line missing its ``#`` shows at once; and who lost a slot."""
     outcome = answer.get("outcome") or {}
@@ -27,6 +31,10 @@ def summary(answer: dict[str, Any], locale: Any) -> str:
     if displaced:
         text += "\n" + t(("{count} member lost their slot and is first on the reserve list.",
                           "{count} members lost their slot and are first on the reserve list."), locale, count=displaced)
+    dropped = int(outcome.get("guests_dropped") or 0)
+    if dropped:
+        text += "\n" + t(("{count} name of another group has no slot any more.",
+                          "{count} names of another group have no slot any more."), locale, count=dropped)
     return text[:1900]
 
 
@@ -162,35 +170,57 @@ class TemplateTools(discord.ui.View):
 
 class SlotTools(discord.ui.View):
     """Squad, then slot (selects take 25 options), then lock / unlock, remove the holder, or assign a member (who
-    then holds it locked)."""
+    then holds it locked). Another group's squad takes only names: one slot's, or a pasted list for the squad."""
 
     def __init__(self, interaction: discord.Interaction, op: dict[str, Any]) -> None:
         super().__init__(timeout=TIMEOUT)
         self.op_id, self.slot_id = int(op["id"]), None
-        self.squads = render.ours(op)  # (not a headquarters only, nor another group's squad)
+        self._read(op)
         squads = discord.ui.Select(placeholder=t("Squad", interaction.locale), options=[
-            discord.SelectOption(label=str(squad["name"])[:100], value=str(squad["id"])) for squad in self.squads[:25]])
+            discord.SelectOption(label=str(squad["name"])[:100], value=str(squad["id"]),
+                                 description=str(squad["group"]["acronym"])[:100] if render.theirs(squad) else None)
+            for squad in self.squads[:25]])
         squads.callback = lambda i, s=squads: self._squad(i, int(s.values[0]))
         self.add_item(squads)
 
+    def _read(self, op: dict[str, Any]) -> None:
+        self.squads = render.ours(op) + render.nameable(op)  # (not a headquarters only)
+
     async def _squad(self, interaction: discord.Interaction, squad_id: int) -> None:
         locale = interaction.locale
-        slots = next((squad.get("slots") or [] for squad in self.squads if squad["id"] == squad_id), [])
+        squad = next((squad for squad in self.squads if squad["id"] == squad_id), {})
+        slots = squad.get("slots") or []
         for item in list(self.children)[1:]:
             self.remove_item(item)
         pick = discord.ui.Select(placeholder=t("Slot", locale), options=[
             discord.SelectOption(label=f"{n}. {slot['name']}"[:100], value=str(slot["id"]),
-                                 description=("⚠ " if slot.get("flagged") else "") + ("🔒 " if slot.get("locked") else "")
-                                 + (t("taken", locale) if slot.get("holder") else t("free", locale)))
+                                 description=(str(slot.get("guest_name") or "—")[:100] if render.theirs(squad) else
+                                              ("⚠ " if slot.get("flagged") else "") + ("🔒 " if slot.get("locked") else "")
+                                              + (t("taken", locale) if slot.get("holder") else t("free", locale))))
             for n, slot in enumerate(slots[:25], 1)])
         pick.callback = lambda i, s=pick: self._slot(i, int(s.values[0]))
         self.add_item(pick)
+        if render.theirs(squad):
+            self._paste_button(locale, squad_id)
         await interaction.response.edit_message(view=self)
+
+    def _paste_button(self, locale: Any, squad_id: int) -> None:
+        paste = discord.ui.Button(label=t("Paste names", locale), row=2)
+        paste.callback = lambda i: self._names(i, squad_id)
+        self.add_item(paste)
 
     async def _slot(self, interaction: discord.Interaction, slot_id: int) -> None:
         self.slot_id, locale = slot_id, interaction.locale
         for item in list(self.children)[2:]:
             self.remove_item(item)
+        squad = next((q for q in self.squads if any(s["id"] == slot_id for s in q["slots"])), None)
+        if squad is not None and render.theirs(squad):
+            name = discord.ui.Button(label=t("Name", locale), row=2)
+            name.callback = lambda i: self._name(i, slot_id)
+            self.add_item(name)
+            self._paste_button(locale, squad["id"])
+            await interaction.response.edit_message(view=self)
+            return
         for action, label in (("lock", t("Lock", locale)), ("unlock", t("Unlock", locale)),
                               ("remove", t("Remove holder", locale))):
             button = discord.ui.Button(label=label, row=2)
@@ -200,6 +230,32 @@ class SlotTools(discord.ui.View):
         assign.callback = lambda i, s=assign: self._act(i, "assign", s.values[0])
         self.add_item(assign)
         await interaction.response.edit_message(view=self)
+
+    async def _name(self, interaction: discord.Interaction, slot_id: int) -> None:
+        client, locale = services(interaction).supervisor, interaction.locale
+        slot = next(s for squad in self.squads for s in squad["slots"] if s["id"] == slot_id)
+
+        async def save(modal_interaction: discord.Interaction, text: str) -> str | None:
+            self._read(await act(modal_interaction, lambda me: client.name_guest(me, self.op_id, slot_id, text.strip())))
+            return t("Saved.", locale)
+
+        await interaction.response.send_modal(TextModal(
+            interaction, str(slot["name"]), slot.get("guest_name") or "", GUEST_NAME, save,
+            label=t("Who comes (empty: nobody typed)", locale), required=False, long=False))
+
+    async def _names(self, interaction: discord.Interaction, squad_id: int) -> None:
+        client, locale = services(interaction).supervisor, interaction.locale
+        squad = next(q for q in self.squads if q["id"] == squad_id)
+        current = "\n".join(s["guest_name"] for s in squad["slots"] if s.get("guest_name"))
+
+        async def save(modal_interaction: discord.Interaction, text: str) -> str | None:
+            self._read(await act(modal_interaction,
+                                 lambda me: client.name_guests(me, self.op_id, squad_id, text.splitlines())))
+            return t("Saved.", locale)
+
+        await interaction.response.send_modal(TextModal(
+            interaction, str(squad["name"]), current if len(current) <= 4000 else "", 4000, save,
+            label=t("One name per line, from the first slot", locale), required=False))
 
     async def _act(self, interaction: discord.Interaction, action: str, member: Any = None) -> None:
         await thinking(interaction)

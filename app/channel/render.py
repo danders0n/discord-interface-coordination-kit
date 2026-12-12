@@ -5,9 +5,10 @@ Pure functions: an operation and a :class:`Context` in, :class:`Message` payload
 ``info`` (an embed), the OPORD's paragraphs (``situation``, ``mission``, ``execution``, ``sustainment``, ``command``;
 each its own message, continued in ``<paragraph>:1`` ... past Discord's 2000 characters; the banner and the map go
 with the first), ``preset`` (the launcher file), then ``orbat:0`` ... (the ORBAT, or a Zeus or training operation's
-Coming list; the sign-up buttons go on the last, see ``app.signup.ui``), ``report`` (the attendance, once the
-supervisor has it, with *Rate* and *Edit attendance*, see ``app.attendance.ui``), and the link to the discussion
-thread last (Discord's own "started a thread" card while it is still last, see ``sync``).
+Coming list; the sign-up buttons go on the last, see ``app.signup.ui``), the link to the discussion thread
+(Discord's own "started a thread" card while nothing new goes before it, see ``sync``), and below it ``report`` (the
+attendance after the mission, once the supervisor has it, with *Rate* and *Edit attendance*, see
+``app.attendance.ui``).
 The paragraphs are the organisers' Markdown, shown as Discord renders it; an unwritten one is left out. Everything is
 in the public language; mentions are sent without pinging, and edits never ping."""
 
@@ -18,18 +19,20 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import discord
 
 from app.i18n import t
 
 MAX_CONTENT = 2000
+MAX_URL = 512  # of a link button
 MARKDOWN = re.compile(r"([\\*_`~|>#])")
 SPACER = "​\n"  # an empty first line: Discord trims a plain one
 COLOURS = {"draft": 0x95A5A6, "pending": 0xF1C40F, "published": 0x2ECC71, "ended": 0x3498DB, "cancelled": 0xE74C3C}
 PARAGRAPHS = ("situation", "mission", "execution", "sustainment", "command")
 OPEN = ("draft", "pending", "published")
-COMING = ("zeus", "training")  # no ORBAT: Coming / Not coming
+COMING = ("zeus", "training")  # no ORBAT: Coming / Maybe coming
 
 
 @dataclass
@@ -78,6 +81,11 @@ def duration(minutes: int, language: str) -> str:
 def plain(text: str) -> str:
     """Typed names shown as typed: markdown characters escaped."""
     return MARKDOWN.sub(r"\\\1", text or "")
+
+
+def typed_name(name: str) -> str:
+    """Who comes for another group, typed by an organiser: never a mention or a link, only their name."""
+    return plain(name).replace("<", "\\<").replace("[", "\\[").replace("@", "@\u200b")
 
 
 def person(entry: dict[str, Any] | None) -> str:
@@ -188,6 +196,17 @@ def info(op: dict[str, Any], ctx: Context) -> Message:
     return Message(embeds=[embed])
 
 
+def join_url(op: dict[str, Any]) -> str | None:
+    """The supervisor's page to join the operation's server, for a link button: while the server runs the operation
+    (``join.page_url``: a secret address, with the game password on the page). Only an address Discord takes: it
+    refuses the whole message for one without a domain (``http://localhost``) or a longer one."""
+    url = str((op.get("join") or {}).get("page_url") or "")
+    parts = urlsplit(url)
+    if op["status"] != "published" or parts.scheme not in ("http", "https") or "." not in (parts.hostname or ""):
+        return None
+    return url if len(url) <= MAX_URL else None
+
+
 WORKSHOP = "https://steamcommunity.com/sharedfiles/filedetails/?id={id}"
 
 
@@ -287,6 +306,11 @@ def ours(op: dict[str, Any]) -> list[dict[str, Any]]:
     return [squad for squad in op.get("orbat") or [] if squad.get("slots") and not theirs(squad)]
 
 
+def nameable(op: dict[str, Any]) -> list[dict[str, Any]]:
+    """Other groups' squads whose slots take a typed name (an older supervisor sends no ``guest_name``)."""
+    return [squad for squad in op.get("orbat") or [] if theirs(squad) and any("guest_name" in s for s in squad.get("slots") or [])]
+
+
 def _slot_line(number: int, slot: dict[str, Any], language: str) -> str:
     """```1.` Name (@Role) — holder``; a free, closed or offered slot in words."""
     role = slot.get("required_role") or {}
@@ -338,9 +362,10 @@ def orbat(op: dict[str, Any], ctx: Context) -> list[Message]:
                                  taken=f"**{counts.get('taken', 0)}/{counts.get('total', 0)}**"),
                       counts.get("closed", 0), counts.get("other", 0))]
     for squad in squads:
-        if theirs(squad):  # another group fills it in its own sign-up: its slots without holders, no sign-up here
+        if theirs(squad):  # another group fills it in its own sign-up: no sign-up here, only the names organisers typed
             head = f"**{plain(squad['name'])}** · *{t('{group} signs up for it on its own', language, group=plain(squad['group']['acronym']))}*"
-            lines = [f"`{n}.` {plain(slot['name'])}" for n, slot in enumerate(squad.get("slots") or [], 1)]
+            lines = [f"`{n}.` {plain(slot['name'])}" + (f" — {typed_name(slot['guest_name'])}" if slot.get("guest_name") else "")
+                     for n, slot in enumerate(squad.get("slots") or [], 1)]
             blocks.append("\n".join([head, *lines]))
             continue
         if not squad.get("slots"):  # a headquarters that only holds the tree (the supervisor's diagram)
@@ -413,10 +438,10 @@ def requirements_line(op: dict[str, Any], language: Any) -> str | None:
 
 def coming_list(op: dict[str, Any], ctx: Context) -> list[Message]:
     """A Zeus or training operation: the header (and a Zeus operation's minimum), then Coming, one person per line
-    (by specialist role when it has some: each role with its limit and minimum, then those coming as none), and Not
-    coming."""
+    (by specialist role when it has some: each role with its limit and minimum, then those coming as none), and Maybe
+    coming. Not coming is only what was answered before there was a Maybe."""
     language, lists = ctx.language, op.get("signups") or {}
-    coming, not_coming = lists.get("coming") or [], lists.get("cant") or []
+    coming, maybe, not_coming = (lists.get(name) or [] for name in ("coming", "maybe", "cant"))
     limit = f"/{op['signup_limit']}" if op.get("signup_limit") else ""
     header = _header(op, ctx, t("Coming: {count}", language, count=f"**{len(coming)}{limit}**"))
     if line := requirements_line(op, language):
@@ -435,7 +460,9 @@ def coming_list(op: dict[str, Any], ctx: Context) -> list[Message]:
         blocks.append(f"**{t('Others coming', language)}** ({len(rest)})\n{_mentions(rest, language, chr(10), 1500)}")
     else:
         blocks.append(f"**{t('Coming', language)}** ({len(coming)}{limit})\n{_mentions(coming, language, chr(10), 1500)}")
-    blocks.append(f"**{t('Not coming', language)}** ({len(not_coming)})\n{_mentions(not_coming, language, chr(10), 1500)}")
+    blocks.append(f"**{t('Maybe coming', language)}** ({len(maybe)})\n{_mentions(maybe, language, chr(10), 1500)}")
+    if not_coming:
+        blocks.append(f"**{t('Not coming', language)}** ({len(not_coming)})\n{_mentions(not_coming, language, chr(10), 1500)}")
     if roles and phase(op, ctx.now) == "open":
         blocks.append("-# " + t("Pick a specialist role from the list below to come as it, or press Coming.", language))
     return [Message(content=text) for text in texts(blocks, "\n\n")]
@@ -523,17 +550,22 @@ def messages(op: dict[str, Any], ctx: Context) -> dict[str, Message]:
     """Every message of the channel, keyed in channel order."""
     found = {"info": info(op, ctx)}
     found |= opord(op, ctx)
-    preset = ctx.files.get("preset")
+    preset, compat = ctx.files.get("preset"), ctx.files.get("preset_compat")
     if preset is not None and preset.is_file():
         name = ((op.get("files") or {}).get("preset") or {}).get("preset_name") or preset.name
         heading_text = t("Modset for the Arma 3 Launcher: {name}", ctx.language, name=plain(name))
-        found["preset"] = Message(content=f"{SPACER}## {heading_text}", files=[preset])  # (a heading, as the OPORD's)
+        text, attached = f"{SPACER}## {heading_text}", [preset]  # (a heading, as the OPORD's)
+        if compat is not None and compat.is_file():
+            attached.append(compat)
+            text += "\n" + t("With the DLC: {file}", ctx.language, file=plain(preset.name))
+            text += "\n" + t("Without the DLC: {file}", ctx.language, file=plain(compat.name))
+        found["preset"] = Message(content=text, files=attached)
     found |= signup_messages(op, ctx)
-    drawn = report(op, ctx)
-    if drawn is not None:
-        found["report"] = drawn
     if ctx.thread_id:
         found["discussion"] = Message(content=f"💬 <#{ctx.thread_id}>")
+    drawn = report(op, ctx)
+    if drawn is not None:  # (below the discussion link: posted after the mission, the link stays)
+        found["report"] = drawn
     return found
 
 

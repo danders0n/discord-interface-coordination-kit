@@ -51,9 +51,18 @@ def test_an_edit_is_one_line_per_detail():
         "@mm zmienia „something_new” w **Zeus night** (<#55>): a → b."]
 
 
+def test_the_presets():
+    assert line("operation.file", by=MM, slot="preset_compat", action="set", name="Ibis compat", mods=2) == \
+        "@mm uploaded the preset without the DLC Ibis compat for **Zeus night** (<#55>)."
+    assert line("operation.file", by=MM, slot="preset_compat", action="removed", name="x") == \
+        "@mm removed the preset without the DLC of **Zeus night** (<#55>)."
+
+
 def test_sign_ups_and_the_orbat():
     assert line("signup.answered", person=ANNA, status="cant", kind="zeus") == \
         "<@11> answered Not coming for **Zeus night** (<#55>)."
+    assert line("signup.answered", "pl", person=ANNA, status="maybe", kind="zeus") == \
+        "<@11> odpowiada „Może będę” na **Zeus night** (<#55>)."
     assert line("signup.answered", "pl", person=ANNA, status="coming", kind="zeus") == \
         "<@11> odpowiada „Będę” na **Zeus night** (<#55>)."
     assert line("slot.took", person=ANNA, slot="Alpha / Lead", from_slot="Bravo / Medic", from_offer=True) == \
@@ -78,6 +87,43 @@ def test_the_operations_server_by_hand():
         "The server of **Zeus night** (<#55>) did not start for <@11>: No profile is assigned"
 
 
+def test_a_test_before_the_window():
+    until = "2026-12-05T20:00:00+00:00"
+    assert line("operation.test", by=ANNA, action="start", server="Spare", port=2402, until=until) == \
+        "<@11> started a test of **Zeus night** (<#55>) on Spare, until <t:1796500800:t>."
+    assert line("operation.test", by=ANNA, action="extend", server="Spare", until=until) == \
+        "<@11> extended the test of **Zeus night** (<#55>) on Spare until <t:1796500800:t>."
+    assert line("operation.test", by=MM, action="restart", server="Spare", players=2) == \
+        "@mm restarted the test of **Zeus night** (<#55>) on Spare. 2 players were connected."
+    assert line("operation.test", by=ANNA, action="stop", server="Spare") == \
+        "<@11> ended the test of **Zeus night** (<#55>) on Spare."
+    assert line("operation.test", "pl", by=None, action="end", server="Spare", how="window") == \
+        "Test operacji **Zeus night** (<#55>) na serwerze Spare się skończył: zaraz zaczyna się operacja."
+    assert line("operation.test_failed", by=ANNA, action="start", server="Spare", reason="No such folder") == \
+        "The test of **Zeus night** (<#55>) on Spare did not start for <@11>: No such folder"
+
+
+def test_lines_removed_from_the_attendance():
+    assert line("attendance.removed", by=MM, persons=[ANNA], players=["*Who*"]) == \
+        "@mm removed from the attendance of **Zeus night** (<#55>): <@11>, \\*Who\\*."
+    assert line("attendance.removed", "pl", by=ANNA, persons=[], players=["Duch"]) == \
+        "<@11> usuwa z obecności w **Zeus night** (<#55>): Duch."
+
+
+def test_the_overrides():
+    moved = line("operation.moved", by=ANNA, reason="Server down", window_ended=False, changes=[
+        {"field": "start_at", "old": NINETEEN, "new": TWENTY}, {"field": "duration_minutes", "old": 120, "new": 90}])
+    assert moved == (f"<@11> moved **Zeus night** (<#55>) while it was under way: Start {ts(NINETEEN)} → {ts(TWENTY)}; "
+                     "Duration 2 h → 1 h 30 min. Reason: Server down")
+    assert line("operation.moved", "pl", channel_id=None, by=MM, reason="x", window_ended=True, changes=[
+        {"field": "assembly_at", "old": DAY_BEFORE, "new": NINETEEN}]) == (
+        f"@mm przesunął(-ęła) **Zeus night** w trakcie: Zbiórka {ts(DAY_BEFORE)} → {ts(NINETEEN)}. Jej okno się "
+        "zakończyło; wróci w nowych godzinach. Powód: x")
+    assert line("operation.cancelled_late", by=MM, reason="Channel deleted") == (
+        "@mm cancelled **Zeus night** (<#55>) after it was over: its attendance and ratings no longer count. "
+        "Reason: Channel deleted")
+
+
 def test_what_isnt_known_is_the_supervisors_text():
     assert describe({"event": "operation.teleported", "text": "OP-7 Zeus night: *beamed* up"}, "pl") == \
         "OP-7 Zeus night: \\*beamed\\* up"
@@ -91,9 +137,10 @@ def test_every_event_of_the_supervisor_is_worded():
     assert set(WORDINGS) == {
         "operation.created", "operation.copied", "operation.changed", "operation.opord", "operation.organisers",
         "operation.file", "operation.mission", "operation.published", "operation.submitted", "operation.withdrawn",
-        "operation.cancelled", "operation.deleted", "operation.ended", "operation.extended", "operation.profile_build",
+        "operation.cancelled", "operation.moved", "operation.cancelled_late", "operation.deleted", "operation.ended", "operation.extended", "operation.profile_build",
         "operation.profile_built", "operation.signup_opened", "operation.signup_closed",
-        "operation.requirements_missed", "operation.server", "operation.server_failed", "orbat.set", "orbat.cleared",
+        "operation.requirements_missed", "operation.server", "operation.server_failed", "operation.test",
+        "operation.test_failed", "orbat.set", "orbat.cleared",
         "slot.took", "slot.left", "signup.answered", "offer.made", "offer.declined", "offer.expired", "slot.locked",
-        "slot.assigned", "slot.removed", "signup.placed", "signup.freed", "attendance.corrected",
+        "slot.assigned", "slot.removed", "slot.guest", "slot.guests", "signup.placed", "signup.freed", "attendance.corrected", "attendance.removed",
         "attendance.confirmed", "attendance.rated", "link.removed", "account.renamed"}

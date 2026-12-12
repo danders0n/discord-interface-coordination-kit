@@ -27,6 +27,19 @@ def missing(items: list[Any], locale: Any) -> str:
     return t("Still missing: {items}.", locale, items=", ".join(names.get(str(i), str(i)) for i in items))
 
 
+def dlc_lines(body: dict[str, Any], locale: Any) -> list[str]:
+    """What a sign-up's ``outcome`` says about the preset's Creator DLC: those the member needs and has no role for,
+    and those the preset without the DLC does without."""
+    outcome, lines = body.get("outcome") or {}, []
+    if outcome.get("missing_dlc"):
+        lines.append(t("⚠ This mission needs Creator DLC you have no role for: {dlc}.", locale,
+                       dlc=", ".join(str(d) for d in outcome["missing_dlc"])))
+    if outcome.get("compat_dlc"):
+        lines.append(t("You have no role for {dlc}: if you don't own it, load the preset without the DLC from the "
+                       "operation's channel.", locale, dlc=", ".join(str(d) for d in outcome["compat_dlc"])))
+    return lines
+
+
 def refusal(code: str | None, body: Any, locale: Any) -> str | None:
     """Words for ``code`` (a refusal's ``body`` gives the details some codes carry), or None for a code not listed."""
     body = body if isinstance(body, dict) else {}
@@ -44,6 +57,17 @@ def refusal(code: str | None, body: Any, locale: Any) -> str | None:
     if code == "start_failed":
         return t("The server did not start: {reason}", locale,
                  reason=str(body.get("detail") or "?").removeprefix("The server did not start: ")[:500])
+    if code == "no_test_server":
+        why = {"archived": t("archived", locale), "protected": t("protected", locale),
+               "test": t("another test runs there", locale), "changing": t("starting or stopping", locale),
+               "players": t("players are connected", locale),
+               "window": t("an operation is about to begin there", locale)}
+        servers = [s for s in body.get("servers") or [] if isinstance(s, dict)][:20]
+        return t("No server is free for a test:", locale) + "".join(
+            f"\n- {s.get('name') or s.get('slug')}: {why.get(str(s.get('code')), s.get('reason') or '?')}" for s in servers)
+    if code == "too_many_names":
+        return t("{names} names for {slots} slots: write the squad's slots in the ORBAT first.", locale,
+                 names=body.get("names") or "?", slots=body.get("slots") or "?")
     words = {
         "not_published": t("The operation isn't published yet.", locale),
         "not_open": t("Sign-up isn't open yet.", locale),
@@ -56,6 +80,8 @@ def refusal(code: str | None, body: Any, locale: Any) -> str | None:
         "offered": t("That slot is being offered to the reserve list.", locale),
         "locked": t("That slot is locked by the organisers.", locale),
         "other_group": t("Another group fills that squad in its own sign-up.", locale),
+        "not_other_group": t("Names are only for the slots of another group's squad.", locale),
+        "no_squad": t("That squad no longer exists.", locale),
         "unknown_map": t("There is no such map in the Zeus maps list.", locale),
         "closes_after_start": t("Sign-up must close before the start.", locale),
         "closes_before_opening": t("Sign-up must close after it opens.", locale),
@@ -94,6 +120,7 @@ def refusal(code: str | None, body: Any, locale: Any) -> str | None:
         "not_pbo": t("Send the mission's .pbo file.", locale),
         "not_an_image": t("Send a PNG, JPG or WEBP image.", locale),
         "bad_preset": t("That file is not an Arma 3 Launcher preset.", locale),
+        "no_cdlc": t("The operation's preset has no Creator DLC, so it needs no preset without the DLC.", locale),
         "too_large": t("That file is too large.", locale),
         "unknown_mission": t("There is no such mission on the server.", locale),
         # the operation's server (docs/PLAN-front-end.md, *Operation tweaks III*)
@@ -101,6 +128,14 @@ def refusal(code: str | None, body: Any, locale: Any) -> str | None:
                            locale),
         "no_server": t("This operation has no server of ours.", locale),
         "busy": t("The server is starting or stopping: try again in a moment.", locale),
+        # a test before the window (docs/PLAN-front-end.md, *Operation tweaks V*)
+        "test_too_late": t("The operation is about to begin or under way: a test is possible only before that.", locale),
+        "test_not_released": t("The operation can be tested after it was published: its files aren't on the server yet.",
+                               locale),
+        "test_not_built": t("The server profile isn't ready yet: try again in a few minutes.", locale),
+        "test_running": t("A test of this operation runs already: open the panel again.", locale),
+        "no_test": t("No test of this operation runs.", locale),
+        "test_limit": t("The test can't be longer: an operation needs the server after it.", locale),
         # attendance, ratings, erasure
         "not_started": t("The operation hasn't started yet: cancel it instead.", locale),
         "no_report": t("There is no attendance report yet.", locale),

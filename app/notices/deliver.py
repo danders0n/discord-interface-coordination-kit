@@ -1,7 +1,7 @@
 """Saying the supervisor's notices on Discord (docs/PLAN-front-end.md, *Notices*): one handler per kind, added to
 :class:`~app.notices.service.Notices` by :meth:`Delivery.install`: the login link (a DM), staff-log notes (the held
 roster push, Steam links, ``activity``, ``attendance_reported``, ``profile_failed``), the pings of ``cancelled``,
-``slot_lost`` and ``attendance_unconfirmed`` in the operation's thread, and ``erased`` (what the bot holds of them).
+``moved``, ``slot_lost`` and ``attendance_unconfirmed`` in the operation's thread, and ``erased`` (what the bot holds of them).
 Offers are app.signup.offers's, requests, decisions and stale drafts app.approval.moderation's."""
 
 from __future__ import annotations
@@ -49,6 +49,7 @@ class Delivery:
         notices.register("link_duplicate", self.link_duplicate)
         notices.register("activity", self.activity)
         notices.register("cancelled", self.cancelled)
+        notices.register("moved", self.moved)
         notices.register("requirements_missed", self.requirements_missed)
         notices.register("slot_lost", self.slot_lost)
         notices.register("attendance_reported", self.attendance_reported)
@@ -157,6 +158,19 @@ class Delivery:
                      reason=render.plain(data["reason"]))
         else:
             text = t("{title} is cancelled.", self.language, title=title)
+        return await self._ping(notice, text)
+
+    async def moved(self, notice: dict[str, Any]) -> Outcome:
+        """Staff moved it while it was under way (the supervisor's override): the slot holders and those Coming, with
+        the new times and the reason."""
+        data = notice.get("data") or {}
+        minutes = data.get("duration_minutes")
+        text = t("{title} has new times: assembly {assembly}, start {start}, length {length}.", self.language,
+                 title=render.plain(data.get("title") or "?"), assembly=_when(data.get("assembly_at")) or "—",
+                 start=_when(data.get("start_at")) or "—",
+                 length=render.duration(int(minutes), self.language) if minutes is not None else "—")
+        if data.get("reason"):
+            text += " " + t("Reason: {reason}", self.language, reason=render.plain(data["reason"]))
         return await self._ping(notice, text)
 
     async def requirements_missed(self, notice: dict[str, Any]) -> Outcome:

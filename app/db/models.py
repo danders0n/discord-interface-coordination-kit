@@ -79,6 +79,7 @@ class OperationChannel(Base):
     archived_at: Mapped[datetime | None]  # moved to an archive category
     exported_at: Mapped[datetime | None]  # moved into the database (the long-term archive)
     gone_at: Mapped[datetime | None]  # deleted in the supervisor (a tombstone, or missing from a reset)
+    lost_at: Mapped[datetime | None]  # its channel deleted by hand while open: not made again until /restore-channel
 
 
 class ModerationMessage(Base):
