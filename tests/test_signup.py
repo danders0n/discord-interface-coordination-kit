@@ -414,6 +414,27 @@ async def test_cancelled_slot_lost_and_activity_notices(front, guild, fake):
         "OP-1 Ibis: @anna took Alpha / Lead", f"<@1> zajmuje Alpha / Lead w **Ibis** (<#{channel_row.channel_id}>)."]
 
 
+async def test_a_moved_notice_pings_those_taking_part_and_goes_by_dm_without_a_channel(front, guild, fake):
+    op = published(fake)
+    ids = slots(fake, op)
+    fake.sign(op["id"], 1, slot_id=ids["Bravo/Medic"])
+    await run(front)
+    data = {"key": "OP-1", "title": "Ibis", "reason": "Server down", "assembly_at": "2026-11-21T18:30:00+00:00",
+            "start_at": "2026-11-21T19:00:00+00:00", "duration_minutes": 150}
+    fake.notice("moved", operation_id=op["id"], persons=[1], data=data)
+    await front.notices.run_once()
+    thread = guild.get_thread((await row(front, op["id"])).thread_id)
+    assert thread.sent[-1].text == ("Ibis ma nowe godziny: zbiórka <t:1795285800:f>, start <t:1795287600:f>, czas "
+                                    "trwania 2 h 30 min. Powód: Server down <@1>")
+    channel = guild.get_channel((await row(front, op["id"])).channel_id)  # the channel deleted by hand: a DM
+    await channel.delete()
+    await front.channels.channel_deleted(channel.id)
+    fake.notice("moved", operation_id=op["id"], persons=[1], data=data | {"reason": None})
+    await front.notices.run_once()
+    dm = guild.members[1].dms[-1].text
+    assert dm.startswith("Ibis ma nowe godziny:") and "Powód" not in dm
+
+
 async def test_a_cancelled_operations_ping_reaches_its_archived_thread(front, guild, fake):
     op = published(fake)
     await run(front)

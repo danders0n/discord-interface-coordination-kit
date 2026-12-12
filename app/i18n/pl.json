@@ -877,5 +877,17 @@
   "the operation was cancelled": "operację odwołano",
   "the server was archived": "serwer zarchiwizowano",
   "the server was started with another profile": "serwer uruchomiono z innym profilem",
-  "The test of {operation} on {server} did not start for {by}: {reason}": "Test operacji {operation} na serwerze {server} nie uruchomił się dla {by}: {reason}"
+  "The test of {operation} on {server} did not start for {by}: {reason}": "Test operacji {operation} na serwerze {server} nie uruchomił się dla {by}: {reason}",
+  "restore-channel": "przywroc-kanal",
+  "Make again an operation's channel deleted by hand": "Załóż ponownie kanał operacji usunięty ręcznie",
+  "The operation whose channel was deleted (start typing its title)": "Operacja, której kanał usunięto (zacznij wpisywać jej tytuł)",
+  "No operation with a deleted channel by that name: pick one from the list.": "Nie ma operacji o takiej nazwie z usuniętym kanałem: wybierz ją z listy.",
+  "The channel is made again: {channel}.": "Kanał założono ponownie: {channel}.",
+  "{member} made the channel of {title} (OP-{id}) again: {channel}.": "{member} założył(a) ponownie kanał operacji {title} (OP-{id}): {channel}.",
+  "The channel of {title} (OP-{id}) was deleted by hand. The bot does not make it again: cancel or move the operation in the app, or make the channel again with /restore-channel.": "Kanał operacji {title} (OP-{id}) usunięto ręcznie. Bot nie zakłada go ponownie: odwołaj albo przesuń operację w aplikacji, albo załóż kanał ponownie komendą /przywroc-kanal.",
+  "{title} has new times: assembly {assembly}, start {start}, length {length}.": "{title} ma nowe godziny: zbiórka {assembly}, start {start}, czas trwania {length}.",
+  "Reason: {reason}": "Powód: {reason}",
+  "{by} moved {operation} while it was under way: {changes}.": "{by} przesunął(-ęła) {operation} w trakcie: {changes}.",
+  "Its window ended; it comes again at the new times.": "Jej okno się zakończyło; wróci w nowych godzinach.",
+  "{by} cancelled {operation} after it was over: its attendance and ratings no longer count. Reason: {reason}": "{by} odwołał(a) {operation} po jej zakończeniu: obecność i oceny przestają się liczyć. Powód: {reason}"
 }

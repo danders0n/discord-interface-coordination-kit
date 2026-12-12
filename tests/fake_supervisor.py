@@ -43,7 +43,8 @@ except ImportError:  # run as python -m tests.fake_supervisor
 TOKEN = "test-token"
 ALL = ["events_stream", "heartbeat", "members", "act_as", "notices", "steam_links", "operations", "operation_feed",
        "operation_files", "orbat", "signups", "offers", "orbat_templates", "approval", "operation_attendance",
-       "ratings", "reports", "erasure", "heartbeat_state", "system_events", "operation_server"]
+       "ratings", "reports", "erasure", "heartbeat_state", "system_events", "operation_server",
+       "operation_channel_lost", "operation_moved"]
 TZ = ZoneInfo("Europe/Warsaw")
 KINDS = ("internal", "guest", "hosted", "zeus", "training")
 COMING = ("zeus", "training")
@@ -1270,7 +1271,15 @@ def make_app(state: State | None = None) -> web.Application:
         op = state.operations.get(int(request.match_info["op_id"]))
         if op is None:
             return _error(404, f"OP-{request.match_info['op_id']} not found", code="not_found")
-        plumbing = dict(op["discord"]) | await request.json()
+        body = await request.json()
+        lost = body.pop("channel_lost", None)
+        plumbing = {k: v for k, v in (dict(op["discord"]) | body).items() if v is not None}
+        if lost:  # (the real one: both links cleared, when it was found gone kept)
+            plumbing.pop("channel_url", None)
+            plumbing.pop("thread_url", None)
+            plumbing["channel_lost"] = plumbing.get("channel_lost") or state.now.isoformat()
+        elif lost is False or plumbing.get("channel_url"):
+            plumbing.pop("channel_lost", None)
         if plumbing != op["discord"]:
             state.change(op["id"], by="discord-bot", revision=False, discord=plumbing)
         return _reply(op, request)

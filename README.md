@@ -64,7 +64,7 @@ copy .env.example .env      # then fill it in, see below
    Put each channel and role into `.env` by **name or id**. A name is quicker; an id survives renames (turn on
    Developer Mode in *Settings → Advanced*, then right-click → *Copy ID*). A name that matches nothing, or more than
    one channel or role, is reported in the staff log.
-4. Staff commands (`/reload`, `/links`, `/privacy-erase`, `/attendance-report`) are hidden from everyone but admins
+4. Staff commands (`/reload`, `/restore-channel`, `/links`, `/privacy-erase`, `/attendance-report`) are hidden from everyone but admins
    at first. In *Server Settings → Integrations → the bot*, allow them for the staff roles. The bot or the
    supervisor still checks every use.
 
@@ -143,6 +143,7 @@ Reminding members who haven't linked is manual by default: bot admins send one w
 | `/privacy-erase` | staff (Manage users in the app) | erase a member, in the app and in the bot |
 | `/links remind`, `/links reminders` | bot admins | Steam link reminders |
 | `/reload` | bot admins | apply a changed `.env` |
+| `/restore-channel` | bot admins | make again an operation's channel that was deleted by hand (the bot does not do it by itself) |
 | `/update status`, `check`, `now`, `restart`, `back` | bot admins | update or restart the bot (see *Update*) |
 
 ## Run as a service (NSSM)

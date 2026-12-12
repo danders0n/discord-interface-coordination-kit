@@ -26,7 +26,10 @@ to repeat, so a redraw after a crash, a restart or the bot's own echo does no ha
   reset is archived if it was ever published, deleted otherwise.
 - The archive is a category per quarter of the start (``archive_pattern``), made when missing, with an overflow
   ``(2)`` once one holds 50 channels; the channel is read-only there and its thread locked. The newest operation
-  stands at the top (app/channel/order.py)."""
+  stands at the top (app/channel/order.py).
+- A channel deleted by hand while its operation is open (seen at once, or at the next redraw after the bot was away)
+  is *lost*: it is not made again, the supervisor is told (``channel_lost``: staff see it under Attention) and so is
+  the staff log; reminders and pings go by DM meanwhile. A bot admin's ``/restore-channel`` makes it again."""
 
 from __future__ import annotations
 
@@ -65,6 +68,7 @@ PING_LATE = timedelta(hours=1)  # a sign-up ping later than this is skipped
 RETRY = timedelta(minutes=1)
 RATE_RETRY = timedelta(minutes=15)  # a redraw Discord rate-limited (edits of messages older than an hour)
 ANNOUNCEMENT = "announcement"  # its fingerprint's key in ``drawn``, beside the channel's messages
+LOST_CAPABILITY = "operation_channel_lost"  # the supervisor takes ``channel_lost`` on PUT .../discord
 log = logging.getLogger(__name__)
 
 BOT = discord.PermissionOverwrite(view_channel=True, send_messages=True, send_messages_in_threads=True,
@@ -318,8 +322,16 @@ class OperationChannels:
             await self._remove(row)
             return
         op, channel = row.operation, self._channel(row)
+        if channel is None and row.channel_id and row.archived_at is None and op["status"] in render.OPEN:
+            await self._lose(row)  # deleted while the bot was away
+            row = await self.row(op_id)
         if channel is None:
             if row.archived_at is not None or op["status"] not in render.OPEN:
+                return
+            if row.lost_at is not None:  # not made again until /restore-channel
+                await self._plumbing(row)
+                await self._announce(guild, row)
+                await self._schedule(row)
                 return
             channel = await self._open(guild, row)
             row = await self.row(op_id)
@@ -489,16 +501,66 @@ class OperationChannels:
             self.redrawer.request(row.operation_id)  # the link instead
 
     async def _plumbing(self, row: OperationChannel) -> None:
-        """The channel's and the thread's URLs in the supervisor, when they differ (the app links to them)."""
-        wanted = {"channel_url": self.link(row.channel_id), "thread_url": self.link(row.thread_id)}
+        """The channel's and the thread's URLs in the supervisor, when they differ (the app links to them); a lost
+        channel as ``channel_lost`` (a supervisor with the ``operation_channel_lost`` capability)."""
         have = row.operation.get("discord") or {}
-        changed = {k: v for k, v in wanted.items() if v is not None and have.get(k) != v}
+        if row.lost_at is not None:
+            lost = self.client.info.has(LOST_CAPABILITY) and not have.get("channel_lost")
+            changed: dict[str, Any] = {"channel_lost": True} if lost else {}
+        else:
+            wanted = {"channel_url": self.link(row.channel_id), "thread_url": self.link(row.thread_id)}
+            changed = {k: v for k, v in wanted.items() if v is not None and have.get(k) != v}
         if not changed:
             return
         try:
             await self.client.set_operation_discord(row.operation_id, **changed)
         except SupervisorError as exc:  # every redraw tries again; the feed's echo is one
             log.warning("Telling the supervisor where OP-%s is on Discord failed: %s", row.operation_id, exc.message)
+
+    # ---------------------------------------------------------------- a channel deleted by hand
+
+    async def channel_deleted(self, channel_id: int) -> None:
+        """A channel deleted on Discord (``on_guild_channel_delete``). An open operation's own, deleted by hand, is
+        lost. The bot's own deletions are not: a deleted draft is ``gone_at`` first, an exported one archived."""
+        async with self.db.session() as session:
+            op_id = (await session.execute(select(OperationChannel.operation_id).where(
+                OperationChannel.channel_id == channel_id))).scalars().first()
+        if op_id is None:
+            return
+        async with self._lock(op_id):
+            row = await self.row(op_id)
+            if row is None or row.channel_id != channel_id or row.gone_at is not None or row.archived_at is not None                     or row.exported_at is not None or (row.operation or {}).get("status") not in render.OPEN:
+                return
+            await self._lose(row)
+        self.redrawer.request(op_id)  # (the supervisor told, the announcement without the link)
+
+    async def _lose(self, row: OperationChannel) -> None:
+        drawn = {k: v for k, v in (row.drawn or {}).items() if k == ANNOUNCEMENT}
+        await self._save(row.operation_id, channel_id=None, thread_id=None, messages={}, attached={}, drawn=drawn,
+                         lost_at=self.clock())
+        title = render.plain((row.operation or {}).get("title") or row.title)
+        log.warning("The channel of OP-%s was deleted by hand: not made again", row.operation_id)
+        self._staff(t("The channel of {title} (OP-{id}) was deleted by hand. The bot does not make it again: cancel "
+                      "or move the operation in the app, or make the channel again with /restore-channel.",
+                      self.language, title=title, id=row.operation_id))
+
+    async def lost(self) -> list[OperationChannel]:
+        """The operations whose channel is lost (for /restore-channel), soonest first."""
+        async with self.db.session() as session:
+            return list((await session.execute(select(OperationChannel).where(
+                OperationChannel.lost_at.is_not(None), OperationChannel.gone_at.is_(None),
+                OperationChannel.archived_at.is_(None)).order_by(OperationChannel.start_at))).scalars())
+
+    async def restore(self, op_id: int) -> bool:
+        """``/restore-channel``: a lost channel is made again at once (its URL then clears ``channel_lost`` in the
+        supervisor). False: that operation's channel isn't lost."""
+        async with self._lock(op_id):
+            row = await self.row(op_id)
+            if row is None or row.lost_at is None or row.gone_at is not None or row.archived_at is not None:
+                return False
+            await self._save(op_id, lost_at=None)
+            await self._draw(op_id)
+        return True
 
     def _rename(self, op_id: int, channel: Any, name: str, topic: str) -> None:
         """In the background, newest wins: a rename waits for Discord's limit without holding up anything."""

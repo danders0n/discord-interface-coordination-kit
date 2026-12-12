@@ -19,7 +19,7 @@ and `docs/PLAN-operations.md` (*As built*) before touching the integration.
 
 Status: the old stand-alone bot of [docs/PLAN.md](docs/PLAN.md) is on `master`. On `feature/front-end` the front end
 is built: steps 1–7, the plan's phases 1–5 and the operation tweaks (I–IV: III is the standard preset, the map's
-Workshop link and the organisers' Start / Stop of the operation's server; IV: no *Hold the host*, a server per kind), tested against the fake supervisor; so is the remote update with the
+Workshop link and the organisers' Start / Stop of the operation's server; IV: no *Hold the host*, a server per kind; V; the operation overrides), tested against the fake supervisor; so is the remote update with the
 two apps watching each other and the queue of members' actions ([docs/PLAN-remote-update.md](docs/PLAN-remote-update.md),
 steps 1–7, end to end without Discord; the supervisor's part is its `docs/PLAN-bot-health.md`). Next is phase 6, the release: a test
 instance against a scratch supervisor, then the merge (*As built*, *Next* in the front-end plan). `docs/PLAN.md` stays
@@ -94,7 +94,7 @@ exactly the settings.
 - `app/supervisor_client/`, `app/heartbeat.py`: HTTP client (act-as, the roster, notices, the stream, the
   operations' feed, `meta`, files and plumbing), capabilities, heartbeat loop (with `heartbeat_state`: the version
   and `EventBot.health()`; `announce()` sends `updating` before an `/update` restart and `stopping` on a plain stop).
-- Domains: `app/admin/` (`/reload`), `app/privacy/` (`/privacy` and its texts; `/privacy-erase` with a
+- Domains: `app/admin/` (`/reload`; `/restore-channel`, a lost channel made again), `app/privacy/` (`/privacy` and its texts; `/privacy-erase` with a
   confirmation, erasing in the supervisor in the staff member's name; `erase.py` emptying what the bot holds when
   the `erased` notice comes: link reminders, archived messages, as the supervisor's `former:<n>` stored as `-n`).
 - `app/operations/`: `feed.py` (`Feed`: `GET /api/operations/changes` oldest first into the channels, the cursor in
@@ -133,7 +133,9 @@ exactly the settings.
   `gone(id)`), `guard.py` (`BOT_EVENTS__DELETE_MESSAGES`, off by default: whatever someone writes in an operation's
   channel, organisers too, not its thread, is deleted and its author told by DM, `delete_notice`, their text quoted, with `delete_sticker` (an id, or a server sticker's name) or, when no sticker
   goes (none, not found, refused), `delete_sticker_image` in an embed;
-  `EventBot.on_message`; the start-up check then wants Manage Messages). `EventBot.build_operations` wires channels,
+  `EventBot.on_message`; the start-up check then wants Manage Messages); a channel deleted by hand while open is *lost*
+  (`lost_at`, `channel_deleted` from `on_guild_channel_delete` or the next redraw): never made again by itself,
+  `channel_lost` to the supervisor, made again by `/restore-channel` (front-end plan, *Operation overrides*). `EventBot.build_operations` wires channels,
   header and feed.
 - `app/signup/`: `ui.py` (persistent `SquadList` / `SignupAction` / `OfferAction`, Zeus and training's
   `RoleList` (`coming:<op>`: Coming as a specialist role), the private `SlotPicker`, `act()`:

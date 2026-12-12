@@ -276,8 +276,10 @@ class SupervisorClient:
         except (aiohttp.ClientError, TimeoutError) as exc:
             raise self._unreachable(exc) from exc
 
-    async def set_operation_discord(self, op_id: int, **plumbing: str | None) -> dict[str, Any]:
-        """The bot's plumbing (``channel_url``, ``thread_url``): fields left out stay, None clears one."""
+    async def set_operation_discord(self, op_id: int, **plumbing: str | bool | None) -> dict[str, Any]:
+        """The bot's plumbing (``channel_url``, ``thread_url``): fields left out stay, None clears one.
+        ``channel_lost=True`` (capability ``operation_channel_lost``): the channel was deleted by hand; the
+        supervisor clears both links and shows staff an Attention item until a new ``channel_url``."""
         return await self.request("PUT", f"/api/operations/{int(op_id)}/discord", json=plumbing)
 
     # ---------------------------------------------------------------- sign-ups and offers (act-as)

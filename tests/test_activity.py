@@ -110,6 +110,20 @@ def test_lines_removed_from_the_attendance():
         "<@11> usuwa z obecności w **Zeus night** (<#55>): Duch."
 
 
+def test_the_overrides():
+    moved = line("operation.moved", by=ANNA, reason="Server down", window_ended=False, changes=[
+        {"field": "start_at", "old": NINETEEN, "new": TWENTY}, {"field": "duration_minutes", "old": 120, "new": 90}])
+    assert moved == (f"<@11> moved **Zeus night** (<#55>) while it was under way: Start {ts(NINETEEN)} → {ts(TWENTY)}; "
+                     "Duration 2 h → 1 h 30 min. Reason: Server down")
+    assert line("operation.moved", "pl", channel_id=None, by=MM, reason="x", window_ended=True, changes=[
+        {"field": "assembly_at", "old": DAY_BEFORE, "new": NINETEEN}]) == (
+        f"@mm przesunął(-ęła) **Zeus night** w trakcie: Zbiórka {ts(DAY_BEFORE)} → {ts(NINETEEN)}. Jej okno się "
+        "zakończyło; wróci w nowych godzinach. Powód: x")
+    assert line("operation.cancelled_late", by=MM, reason="Channel deleted") == (
+        "@mm cancelled **Zeus night** (<#55>) after it was over: its attendance and ratings no longer count. "
+        "Reason: Channel deleted")
+
+
 def test_what_isnt_known_is_the_supervisors_text():
     assert describe({"event": "operation.teleported", "text": "OP-7 Zeus night: *beamed* up"}, "pl") == \
         "OP-7 Zeus night: \\*beamed\\* up"
@@ -123,7 +137,7 @@ def test_every_event_of_the_supervisor_is_worded():
     assert set(WORDINGS) == {
         "operation.created", "operation.copied", "operation.changed", "operation.opord", "operation.organisers",
         "operation.file", "operation.mission", "operation.published", "operation.submitted", "operation.withdrawn",
-        "operation.cancelled", "operation.deleted", "operation.ended", "operation.extended", "operation.profile_build",
+        "operation.cancelled", "operation.moved", "operation.cancelled_late", "operation.deleted", "operation.ended", "operation.extended", "operation.profile_build",
         "operation.profile_built", "operation.signup_opened", "operation.signup_closed",
         "operation.requirements_missed", "operation.server", "operation.server_failed", "operation.test",
         "operation.test_failed", "orbat.set", "orbat.cleared",

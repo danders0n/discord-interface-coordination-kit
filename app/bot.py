@@ -241,6 +241,11 @@ class EventBot(commands.Bot):
             await self.services.channels.message_deleted(payload.channel_id, set(payload.message_ids))
             await self.services.channels.header.deleted(payload.channel_id, set(payload.message_ids))
 
+    async def on_guild_channel_delete(self, channel: discord.abc.GuildChannel) -> None:
+        """An operation's channel deleted by hand: lost, not made again (app/channel/service.py)."""
+        if self._ours(channel.guild) and self.services.channels is not None:
+            await self.services.channels.channel_deleted(channel.id)
+
     async def on_member_remove(self, member: discord.Member) -> None:
         if self._ours(member.guild) and not member.bot:
             await self.services.roster.member_left(roster_member(member, member.guild.id))

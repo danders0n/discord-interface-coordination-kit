@@ -955,6 +955,18 @@
       },
       "DiscordIn": {
         "properties": {
+          "channel_lost": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "true: the channel is gone (deleted by hand): both links are cleared and discord.channel_lost says since when, for staff; a new channel_url clears it",
+            "title": "Channel Lost"
+          },
           "channel_url": {
             "anyOf": [
               {
@@ -4904,6 +4916,19 @@
       },
       "PlaceIn": {
         "properties": {
+          "role": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "coming (zeus / training): one of the operation's specialist roles, past its limit too (null or empty: none); left out, a role the person has stays",
+            "title": "Role"
+          },
           "status": {
             "anyOf": [
               {
@@ -11035,7 +11060,7 @@
     },
     "/api/operations/{op_id}/signups/{person_id}": {
       "put": {
-        "description": "Organisers: put a person on a list (Coming past the limit too) or off every list (``status`` null).",
+        "description": "Organisers: put a person on a list (Coming past the limit too) or off every list (``status`` null); Coming\nin a specialist role (``role``), past the role's limit too: the role's boxes show it as over the limit.",
         "operationId": "place_person_api_operations__op_id__signups__person_id__put",
         "parameters": [
           {

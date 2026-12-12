@@ -199,6 +199,23 @@ def _cancelled(x: _Line) -> list[str]:
               reason=x.text(x.get("reason")))]
 
 
+def _moved(x: _Line) -> list[str]:
+    """Staff moved it while it was under way (``operations.override``): the times changed, the window followed them
+    or ended (``window_ended``: it comes again at the new times)."""
+    changes = "; ".join(f"{_label(c['field'], x.language)} {_value(x, c['field'], c.get('old'))} → "
+                        f"{_value(x, c['field'], c.get('new'))}" for c in x["changes"]) or "—"
+    line = t("{by} moved {operation} while it was under way: {changes}.", x.language, by=x.by, operation=x.operation,
+             changes=changes)
+    if x.get("window_ended"):
+        line += " " + t("Its window ended; it comes again at the new times.", x.language)
+    return [line + " " + t("Reason: {reason}", x.language, reason=x.text(x.get("reason")))]
+
+
+def _cancelled_late(x: _Line) -> list[str]:
+    return [t("{by} cancelled {operation} after it was over: its attendance and ratings no longer count. Reason: "
+              "{reason}", x.language, by=x.by, operation=x.operation, reason=x.text(x.get("reason")))]
+
+
 def _requirements_missed(x: _Line) -> list[str]:
     """A Zeus operation's sign-up closed short of its minimum (``players`` short, ``roles`` as "Medic 0/1")."""
     parts = [t(("{count} player short", "{count} players short"), x.language, count=int(x["players"]))] \
@@ -456,7 +473,7 @@ WORDINGS: dict[str, Callable[[_Line], list[str]]] = {
     "operation.opord": _opord, "operation.organisers": _organisers, "operation.file": _file,
     "operation.mission": _mission, "operation.published": _published, "operation.submitted": _simple("submitted"),
     "operation.withdrawn": _simple("withdrawn"), "operation.cancelled": _cancelled, "operation.deleted": _deleted,
-    "operation.ended": _ended, "operation.extended": _extended, "operation.profile_build": _simple("profile_build"),
+    "operation.moved": _moved, "operation.cancelled_late": _cancelled_late, "operation.ended": _ended, "operation.extended": _extended, "operation.profile_build": _simple("profile_build"),
     "operation.server": _server, "operation.server_failed": _server_failed,
     "operation.test": _test, "operation.test_failed": _test_failed,
     "operation.profile_built": _simple("profile_built"), "operation.signup_opened": _simple("signup_opened"),

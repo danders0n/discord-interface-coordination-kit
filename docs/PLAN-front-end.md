@@ -785,6 +785,31 @@ Asked by the owner (grilled 2026-12-03); the decisions and steps are in the supe
   `archive=True`), and a channel that isn't an operation's is under them. The events category keeps the soonest first.
   The archive categories that exist are put in order at the bot's next start.
 
+### Operation overrides (2026-12-12)
+
+The supervisor's TODO2 item 4 (its `docs/PLAN-operation-overrides.md`, *For the bot*): staff may move an operation's
+times while it is under way and cancel it after its end (console only), and the bot reports a channel deleted by
+hand.
+
+- **A channel deleted by hand** while its operation is open (draft, pending, published) is *lost*
+  (`operation_channel.lost_at`, migration 0004): seen at once (`EventBot.on_guild_channel_delete` ->
+  `OperationChannels.channel_deleted`) or, after the bot was away, at the next redraw (the channel id no longer
+  found). The bot's own deletions don't count: a deleted draft is `gone_at` first, an exported one archived. The
+  channel is **not made again** (staff deleted it on purpose; the operation is cancelled or moved in the app). The
+  supervisor gets `channel_lost: true` on `PUT .../discord` (only with the `operation_channel_lost` capability; it
+  clears both links and shows staff an Attention item), and the staff log a line. Meanwhile the info, the OPORD
+  and the sign-up buttons are nowhere; the announcement loses its link; reminders and pings go by DM (`ping()`
+  without a thread).
+- **`/restore-channel operation:`** (bot admins; autocomplete lists the lost ones) makes it again at once; its new
+  `channel_url` clears the flag in the supervisor. The staff log hears who did it.
+- **`moved`** notice (the slot holders and those Coming): a ping in the thread with the new assembly, start, length
+  and the reason (by DM when there is no thread). The staff log words `operation.moved` (the changed times, whether
+  the window ended, the reason) and `operation.cancelled_late`. A late cancel tells no member: the supervisor sends
+  no notice for it.
+- Not required at start-up (an older supervisor sends no `moved` and takes no `channel_lost`). Tests:
+  `tests/test_channel.py` (lost, away, restore, the bot's own deletions, an older supervisor),
+  `tests/test_signup.py` (the `moved` ping), `tests/test_activity.py`.
+
 ### Next
 
 The rest of phase 6, which needs the owner: the test instance against a scratch supervisor (its own checkout and data
