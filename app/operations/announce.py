@@ -91,6 +91,7 @@ class Preview(discord.ui.View):
     def __init__(self, interaction: discord.Interaction, op: dict[str, Any], text: str, audience: str) -> None:
         super().__init__(timeout=TIMEOUT)
         self.op, self.text, self.audience = op, text, audience
+        self.sending = False  # (a second press while the first is on its way sends nothing)
         self._draw(t("Send", interaction.locale), audience, interaction.locale)
 
     def _draw(self, label: str, audience: str, locale: Any) -> None:
@@ -115,16 +116,23 @@ class Preview(discord.ui.View):
 
     async def _send(self, interaction: discord.Interaction, audience: str) -> None:
         await interaction.response.defer()  # (finish() edits the preview)
+        if self.sending or self.is_finished():
+            return
+        self.sending = True
         client, op_id, locale = services(interaction).supervisor, int(self.op["id"]), interaction.locale
         try:
             await act(interaction, lambda me: client.announce(me, op_id, self.text, audience))
         except SupervisorError as exc:
+            self.sending = False  # (refused: nothing was sent, so it may go again)
             if exc.code != "announce_too_soon" or audience == "none":
                 raise
             note = "⚠ " + (refusal(exc.code, exc.body, locale) or exc.message)
             self._draw(t("Send without mentions", locale), "none", locale)
             await interaction.edit_original_response(content=self.content(interaction, "none", note), view=self)
             return
+        except BaseException:
+            self.sending = False
+            raise
         self.stop()
         await finish(interaction, t("Sent: it appears in the operation's channel in a moment.", locale))
 

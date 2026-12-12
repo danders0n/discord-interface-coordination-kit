@@ -5,6 +5,7 @@ notice posted in the channel, and the staff-log lines with the author's DM when 
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 from datetime import timedelta
 
 import pytest
@@ -139,6 +140,14 @@ async def test_cancel_sends_nothing(organise, guild, fake):
     assert said(cancelled) == "Not sent." and announcements(fake, op["id"]) == []
 
 
+async def test_a_double_press_sends_once(organise, guild, fake):
+    op = published(fake)
+    preview = await preview_of(organise, guild, op["id"], "Once")
+    await asyncio.gather(send(organise, guild, preview), send(organise, guild, preview))  # (the second while the first is on its way)
+    await send(organise, guild, preview)  # (and one after it was sent)
+    assert len(announcements(fake, op["id"])) == 1
+
+
 async def test_too_soon_offers_to_send_without_mentions(organise, guild, fake):
     op = published(fake)
     await organise.supervisor.announce(1, op["id"], "First", "attending")
@@ -226,6 +235,35 @@ async def test_the_roles_and_many_mentions_split_at_2000(organise, guild, fake):
     assert len(parts) == 2 and all(len(p.text) <= 2000 for p in parts)
     assert sum(len(p.kwargs["allowed_mentions"].users) for p in parts) == 150  # (at most 100 a message: Discord's cap)
     assert all(len(p.kwargs["allowed_mentions"].users) <= 100 for p in parts)
+
+
+async def test_the_command_refuses_an_archived_channel(organise, guild, fake, clock):
+    op = published(fake)
+    await run(organise)
+    fake.change(op["id"], revision=False, status="ended", ended_at=clock.now)  # (the supervisor still takes one)
+    await run(organise)
+    await organise.channels.archive(op["id"])
+    cog = OperationCog(organise)
+    there = acting(organise, guild, 1, (await row(organise, op["id"])).channel_id)
+    await invoke(cog.announce, cog, there)
+    assert said(there) == "This operation's channel is archived: announcements can't be posted there any more."
+    assert not there.response.modals
+
+
+async def test_the_channel_counts_where_the_bot_put_it(organise, guild, fake, clock):
+    op = published(fake)
+    await run(organise)
+    organise.ids = dataclasses.replace(organise.ids, events_category=999)  # (/reload: another events category; open channels stay)
+    await organise.supervisor.announce(1, op["id"], "Still here", "none")
+    await organise.notices.run_once()
+    assert announcements(fake, op["id"])[-1]["state"] == "delivered"
+    channel = guild.get_channel((await row(organise, op["id"])).channel_id)
+    channel.category_id = 999  # (moved by an archive cut short, before it was recorded)
+    at(clock, fake, clock.now + timedelta(minutes=1))
+    await organise.supervisor.announce(1, op["id"], "Moved", "none")
+    await organise.notices.run_once()
+    assert (announcements(fake, op["id"])[-1]["state"], announcements(fake, op["id"])[-1]["reason"]) == \
+        ("failed", "channel_archived")
 
 
 async def test_an_archived_or_missing_channel_fails_and_the_author_hears_it(organise, guild, fake):

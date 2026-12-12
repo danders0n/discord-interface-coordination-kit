@@ -75,9 +75,16 @@ class OperationCog(commands.Cog):
                                                     "people")
     async def announce(self, interaction: discord.Interaction) -> None:
         op_id = await self._here(interaction)
-        if op_id is not None:  # (the modal answers the command: the read must come first, and it is quick)
-            op = await act(interaction, lambda me: self.services.supervisor.operation(op_id, act_as=me))
-            await announce.start(interaction, op)
+        if op_id is None:
+            return
+        row = await self.services.channels.row(op_id)
+        if row is not None and row.archived_at is not None:  # (the supervisor allows a week; the bot archives sooner)
+            await reply(interaction, t("This operation's channel is archived: announcements can't be posted there "
+                                       "any more.", interaction.locale))
+            return
+        # (the modal answers the command: the read must come first, and it is quick)
+        op = await act(interaction, lambda me: self.services.supervisor.operation(op_id, act_as=me))
+        await announce.start(interaction, op)
 
     @mission.autocomplete("on_server")
     async def mission_choices(self, interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:

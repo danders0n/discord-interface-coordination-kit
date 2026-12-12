@@ -944,5 +944,6 @@
   "An announcement mentioned people a short time ago: wait {minutes} min to mention them again, or send it without mentions.": "Niedawne ogłoszenie już oznaczyło ludzi: poczekaj {minutes} min, żeby znów ich oznaczyć, albo wyślij je bez oznaczeń.",
   "The operation ended more than {days} days ago: its channel is archived.": "Operacja skończyła się ponad {days} dni temu: jej kanał jest zarchiwizowany.",
   "Announcements go to the operation's channel only after it is published.": "Ogłoszenia trafiają na kanał operacji dopiero po jej opublikowaniu.",
-  "Only staff with Manage operations mention the announcement roles.": "Role ogłoszeń oznacza tylko obsługa z uprawnieniem „Zarządzanie operacjami”."
+  "Only staff with Manage operations mention the announcement roles.": "Role ogłoszeń oznacza tylko obsługa z uprawnieniem „Zarządzanie operacjami”.",
+  "This operation's channel is archived: announcements can't be posted there any more.": "Kanał tej operacji jest zarchiwizowany: nie można już na nim publikować ogłoszeń."
 }

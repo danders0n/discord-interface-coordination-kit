@@ -263,9 +263,8 @@ class Delivery:
         channel = guild.get_channel(row.channel_id)
         if channel is None:
             return failed("no_channel")
-        events = self.s.ids.events_category
-        if events and getattr(channel, "category_id", events) != events:  # (moved to an archive category)
-            return failed("channel_archived")
+        if row.category_id and getattr(channel, "category_id", row.category_id) != row.category_id:
+            return failed("channel_archived")  # (not where the bot put it: moved by an archive cut short)
         body = render.shout(data.get("by"), self.language) + "\n\n" + str(data.get("text") or "")
         users, roles = self._persons(notice), []
         if data.get("audience") == "roles":

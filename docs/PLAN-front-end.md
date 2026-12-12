@@ -828,21 +828,24 @@ operations, post an announcement into the operation's own channel, mentioning it
   reserve list* not for Zeus / training, *The announcement roles* with `announce_roles`; *Nobody* chosen first, as in
   the console). Submitting it shows a private preview (the header in the config language, the text, whom it
   mentions in the member's words) with *Send* / *Cancel*, in memory. `announce_too_soon` turns *Send* into *Send
-  without mentions* with the minutes left. Refusals worded in `words.py`.
+  without mentions* with the minutes left. A second press while the first is on its way sends nothing
+  (`Preview.sending`). Refusals worded in `words.py`.
 - **The panel:** *Announce* first after *Server* (my call: the plan's "after Test, before the details" can't hold,
   since the details come before *Test*; it sits with the live controls). The panel is drawn for `ended` too while the
   channel is not archived (`OperationChannels._panel`), where *Announce* (and *Copy*) is all it holds; archiving an
   ended operation redraws it, so the panel goes with the archive.
 - **`/operation announce`** in the operation's channel or thread: reads the operation in the member's name, then the
-  same modal; otherwise `my.refused.announce` in words, or "only the organisers and staff".
+  same modal; otherwise `my.refused.announce` in words, or "only the organisers and staff". An archived channel is
+  refused at once (the supervisor takes one for 7 days after the end, the bot archives after 48 hours).
 - **Delivery** (`Delivery.announcement`): in the channel under its messages, the bot's own message outside the stored
   ids (as the reminders). `render.shout(by)`: `📢 **Announcement** from <@author>` (the name in bold without a Discord
   id), a blank line, the text as written, a blank line, the mentions: the notice's persons, or for `roles`
   `ids.announcement` and `climate_role_id`. As many mentions as fit go in the first message, then messages of
   mentions only (`_chunks`, 2000). `allowed_mentions` per message: only the users and roles that message lists (at
   most ~95, under Discord's 100), never everyone, so a mention typed in the text pings nobody. Failures: no row, the
-  channel gone or deleted (`no_channel`); `archived_at` set or the channel outside the events category
-  (`channel_archived`); Discord refusing the first message (`discord: <status> <text>`). A refusal of a later
+  channel gone or deleted (`no_channel`); `archived_at` set or the channel no longer in the category the bot
+  recorded for it (`channel_archived`: an archive cut short; not the configured events category, which `/reload`
+  may change); Discord refusing the first message (`discord: <status> <text>`). A refusal of a later
   mentions-only message is logged and the notice counts as delivered.
 - **Staff log:** `operation.announced` ("{by} posted an announcement in {operation}, without mentions / mentioning N
   people taking part / ... or on the reserve list / mentioning the announcement roles") and
