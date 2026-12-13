@@ -131,6 +131,7 @@ notice it starts in `notice_delivery` before acting, so a crash never sends a DM
 | `profile_failed`, `link_duplicate`, `link_request`, `roster_guard` | A staff-log note (a link request links to the app's confirmation screen). |
 | `login_link` | `POST /api/notices/{id}/claim` for the URL, then a DM; `failed` with `dm_closed` if Discord refuses, and the app shows staff the link. The URL is never logged. |
 | `erased` | Archived messages of that Discord id: author "deleted", content emptied, attachments deleted from disk; ids replaced by `former:<n>`. |
+| `announcement` | An organiser's announcement posted in the operation's channel (not the thread, never a DM): the header, the text, the mentions; `failed` with `no_channel` or `channel_archived` (*As built*, *Announcements*). |
 | `activity` | Staff-log lines: the supervisor sends what happened as data (`event`, `by`, fields, an English `text`), the bot words it in the config language as `app/activity.py` did (who, what, old → new), mentions silenced (`app/notices/activity.py`; *As built*, 2026-11-19). |
 
 ### Commands and buttons
@@ -139,6 +140,7 @@ notice it starts in `notice_delivery` before acting, so a crash never sends a DM
 |---|---|
 | *Create operation* (header), the wizard | Ends with `POST /api/operations` (act-as); the supervisor refuses a guest kind without `operations.publish`. |
 | Organiser panel | Each section reads the operation through act-as and writes with `If-Match`: details, OPORD (one modal with five fields, one per paragraph; Discord allows five inputs of 4000 characters), ORBAT (text, templates), co-organisers, sign-up opening and limit, *How to join*, hold the host (or *Request the host*), server and base, the mission report and warnings, *Publish* / *Send for approval* / *Withdraw request*, *Copy operation*, *Cancel* / *End operation*, *Don't end automatically*, keep the profile. The freeze from the quiet period is the supervisor's: frozen fields come back in `actions` as unavailable, with the reason. |
+| `/operation announce`, the panel's *Announce* | The same modal (text, audience), a private preview, then an act-as `POST /api/operations/{id}/announcements` (*As built*, *Announcements*). |
 | `/operation preset`, `image`, `mission` | Download the attachment and upload it (act-as) to the operation's file routes; show the supervisor's report (and, for a member's operation, that nothing is downloaded until approval). Missions over Discord's limit are picked from the server's list (autocomplete from the supervisor). The panel's *Preset* and *Mission* buttons do the same through a modal with a file field (*Mission*: or a server mission's name). |
 | Sign-up buttons, the squad picker, `/slot take | leave` | Act-as calls; the reply adds the supervisor's warnings (DLC). |
 | `/operations` | The member's sign-ups and the calendar, from act-as reads. |
@@ -809,6 +811,50 @@ hand.
 - Not required at start-up (an older supervisor sends no `moved` and takes no `channel_lost`). Tests:
   `tests/test_channel.py` (lost, away, restore, the bot's own deletions, an older supervisor),
   `tests/test_signup.py` (the `moved` ping), `tests/test_activity.py`.
+
+### Announcements (2026-12-12)
+
+The supervisor's `docs/PLAN-announcements.md` (*The Discord side*): an operation's organisers, and staff with Manage
+operations, post an announcement into the operation's own channel, mentioning its people.
+
+- **Client:** `SupervisorClient.announce(act_as, op_id, text, audience)`; not in `QUEUEABLE` (late news is worse than
+  none). The fake serves the route as the real one does (organisers or `operations.manage`, published or ended less
+  than 7 days ago, `roles` for manage only, `announce_cooldown_minutes` for those with mentions, the `announcement`
+  notice and the `operation.announced` line; `failed` or expired adds `operation.announce_failed`), and puts
+  `announce` / `announce_roles` into `my.actions` and `my.refused.announce`. Capability `operation_announce` in the
+  fake only: an older supervisor never lists `announce`, so the panel and the command stay quiet.
+- **The modal** (`app/operations/announce.py`): a paragraph field (1800) and, in a `ui.Label`, the audiences the
+  member may use (*Nobody*, *The slot holders* or for Zeus / training *Those coming*, *The slot holders and the
+  reserve list* not for Zeus / training, *The announcement roles* with `announce_roles`; *Nobody* chosen first, as in
+  the console). Submitting it shows a private preview (the header in the config language, the text, whom it
+  mentions in the member's words) with *Send* / *Cancel*, in memory. `announce_too_soon` turns *Send* into *Send
+  without mentions* with the minutes left. A second press while the first is on its way sends nothing
+  (`Preview.sending`). Refusals worded in `words.py`.
+- **The panel:** *Announce* first after *Server* (my call: the plan's "after Test, before the details" can't hold,
+  since the details come before *Test*; it sits with the live controls). The panel is drawn for `ended` too while the
+  channel is not archived (`OperationChannels._panel`), where *Announce* (and *Copy*) is all it holds; archiving an
+  ended operation redraws it, so the panel goes with the archive.
+- **`/operation announce`** in the operation's channel or thread: reads the operation in the member's name, then the
+  same modal; otherwise `my.refused.announce` in words, or "only the organisers and staff". An archived channel is
+  refused at once (the supervisor takes one for 7 days after the end, the bot archives after 48 hours).
+- **Delivery** (`Delivery.announcement`): in the channel under its messages, the bot's own message outside the stored
+  ids (as the reminders). `render.shout(by)`: `📢 **Announcement** from <@author>` (the name in bold without a Discord
+  id), a blank line, the text as written, a blank line, the mentions: the notice's persons, or for `roles`
+  `ids.announcement` and `climate_role_id`. As many mentions as fit go in the first message, then messages of
+  mentions only (`_chunks`, 2000). `allowed_mentions` per message: only the users and roles that message lists (at
+  most ~95, under Discord's 100), never everyone, so a mention typed in the text pings nobody. Failures: no row, the
+  channel gone or deleted (`no_channel`); `archived_at` set or the channel no longer in the category the bot
+  recorded for it (`channel_archived`: an archive cut short; not the configured events category, which `/reload`
+  may change); Discord refusing the first message (`discord: <status> <text>`). A refusal of a later
+  mentions-only message is logged and the notice counts as delivered.
+- **Staff log:** `operation.announced` ("{by} posted an announcement in {operation}, without mentions / mentioning N
+  people taking part / ... or on the reserve list / mentioning the announcement roles") and
+  `operation.announce_failed` (the reason in words: `channel_archived`, `no_channel`, `expired`, `bot_crashed`, else
+  as sent). On the failed line the `activity` handler first DMs the author (`by.discord_id`, config language); a
+  closed DM is logged only.
+- Tests: `tests/test_announce.py` (the fake's route, `my`, the panel, the modal and preview, *Cancel*, too soon,
+  Zeus and staff audiences, the command, the delivery and its mentions, chunks, failures with the DM, the panel
+  after the end, the wordings).
 
 ### Next
 

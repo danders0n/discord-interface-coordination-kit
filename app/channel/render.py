@@ -583,3 +583,11 @@ def announcement(op: dict[str, Any], language: str, channel_id: int | None) -> M
     if channel_id:
         embed.add_field(name=t("Details and sign-up", language), value=f"<#{channel_id}>")
     return Message(embeds=[embed])
+
+
+def shout(by: dict[str, Any] | None, language: Any) -> str:
+    """The first line of an organiser's announcement in the operation's channel: ``📢 Announcement from @author``
+    (the author's name in bold when the supervisor has no Discord member for them)."""
+    discord_id = str((by or {}).get("discord_id") or "")
+    author = f"<@{discord_id}>" if discord_id.isdigit() else f"**{plain((by or {}).get('name') or '?')}**"
+    return t("📢 **Announcement** from {author}", language, author=author)

@@ -299,6 +299,33 @@ def _test_failed(x: _Line) -> list[str]:
               operation=x.operation, server=x.text(x.get("server")), reason=x.text(x.get("reason")))]
 
 
+def _announced(x: _Line) -> list[str]:
+    """An organiser's announcement in the operation's channel (never its text: the audit log keeps that)."""
+    audience, count = x["audience"], int(x.get("count") or 0)
+    whom = {"none": t("without mentions", x.language),
+            "attending": t(("mentioning {count} person taking part", "mentioning {count} people taking part"),
+                           x.language, count=count),
+            "reserve": t(("mentioning {count} person taking part or on the reserve list",
+                          "mentioning {count} people taking part or on the reserve list"), x.language, count=count),
+            "roles": t("mentioning the announcement roles", x.language)}[audience]
+    return [t("{by} posted an announcement in {operation}, {whom}.", x.language, by=x.by, operation=x.operation,
+              whom=whom)]
+
+
+def announce_reason(reason: Any, language: str) -> str:
+    """Why the bot could not post an announcement (its own reason, or the supervisor's ``expired``), in words."""
+    return {"channel_archived": t("its channel is archived", language),
+            "no_channel": t("its channel is gone", language),
+            "expired": t("the bot did not post it in time", language),
+            "bot_crashed": t("the bot stopped while posting it", language)}.get(
+        str(reason), render.plain(str(reason or "?")))
+
+
+def _announce_failed(x: _Line) -> list[str]:
+    return [t("The announcement of {by} in {operation} was not posted: {reason}.", x.language, by=x.by,
+              operation=x.operation, reason=announce_reason(x.get("reason"), x.language))]
+
+
 # ---------------------------------------------------------------- the ORBAT and sign-ups
 
 
@@ -476,6 +503,7 @@ WORDINGS: dict[str, Callable[[_Line], list[str]]] = {
     "operation.moved": _moved, "operation.cancelled_late": _cancelled_late, "operation.ended": _ended, "operation.extended": _extended, "operation.profile_build": _simple("profile_build"),
     "operation.server": _server, "operation.server_failed": _server_failed,
     "operation.test": _test, "operation.test_failed": _test_failed,
+    "operation.announced": _announced, "operation.announce_failed": _announce_failed,
     "operation.profile_built": _simple("profile_built"), "operation.signup_opened": _simple("signup_opened"),
     "operation.signup_closed": _simple("signup_closed"), "operation.requirements_missed": _requirements_missed,
     "orbat.set": _orbat_set, "orbat.cleared": _orbat_cleared, "slot.took": _took, "slot.left": _left,

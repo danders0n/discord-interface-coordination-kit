@@ -1,7 +1,8 @@
 """Saying the supervisor's notices on Discord (docs/PLAN-front-end.md, *Notices*): one handler per kind, added to
 :class:`~app.notices.service.Notices` by :meth:`Delivery.install`: the login link (a DM), staff-log notes (the held
 roster push, Steam links, ``activity``, ``attendance_reported``, ``profile_failed``), the pings of ``cancelled``,
-``moved``, ``slot_lost`` and ``attendance_unconfirmed`` in the operation's thread, and ``erased`` (what the bot holds of them).
+``moved``, ``slot_lost`` and ``attendance_unconfirmed`` in the operation's thread, an organiser's ``announcement`` in
+the operation's channel, and ``erased`` (what the bot holds of them).
 Offers are app.signup.offers's, requests, decisions and stale drafts app.approval.moderation's."""
 
 from __future__ import annotations
@@ -15,13 +16,30 @@ import discord
 
 from app.channel import render
 from app.i18n import t
-from app.notices.activity import describe
+from app.notices.activity import announce_reason, describe
 from app.notices.service import Later, Notices, Outcome, delivered, failed
 from app.privacy.erase import erase
 from app.supervisor_client import SupervisorError, SupervisorUnreachable
 
 log = logging.getLogger(__name__)
 GONE = (404, 409, 410)  # the link was claimed, replaced or used; or the app's address isn't set
+
+
+def _chunks(body: str, mentions: list[str], limit: int = render.MAX_CONTENT) -> list[str]:
+    """``body``, then the mentions after a blank line, as many in each message as Discord takes (the first one after
+    the body; then messages of mentions only)."""
+    messages, current, glue = [], body, "\n\n"
+    for mention in mentions:
+        if len(current) + len(glue) + len(mention) > limit:
+            messages.append(current)
+            current, glue = "", ""
+        current, glue = current + glue + mention, " "
+    return [*messages, current]
+
+
+def _role(value: Any) -> int | None:
+    text = str(value or "")
+    return int(text) if text.isdigit() else None
 
 
 def _when(value: str | None) -> str:
@@ -56,6 +74,7 @@ class Delivery:
         notices.register("attendance_unconfirmed", self.attendance_unconfirmed)
         notices.register("profile_failed", self.profile_failed)
         notices.register("erased", self.erased)
+        notices.register("announcement", self.announcement)
         if offers is not None:
             notices.register("offer", offers.deliver)
         if moderation is not None:
@@ -119,7 +138,11 @@ class Delivery:
 
     async def activity(self, notice: dict[str, Any]) -> Outcome:
         """Staff-log lines of what changed (app/notices/activity.py), in the config language with the operation's
-        channel; the staff log silences the mentions."""
+        channel; the staff log silences the mentions. An announcement that was not posted also tells its author by DM
+        (a closed DM is fine: the staff log has it)."""
+        data = notice.get("data") or {}
+        if data.get("event") == "operation.announce_failed":
+            await self._announce_failed(data)
         channel_id = None
         if notice.get("operation_id") is not None and self.s.channels is not None:
             row = await self.s.channels.row(int(notice["operation_id"]))
@@ -133,6 +156,18 @@ class Delivery:
         if text:
             self.s.staff.post(text[:1900])
         return delivered()
+
+    async def _announce_failed(self, data: dict[str, Any]) -> None:
+        member = await self._member((data.get("by") or {}).get("discord_id"))
+        if member is None:
+            return
+        text = t("Your announcement for {title} was not posted: {reason}. Send it again from the Organiser panel.",
+                 self.language, title=render.plain(data.get("title") or data.get("key") or "?"),
+                 reason=announce_reason(data.get("reason"), self.language))
+        try:
+            await member.send(text)
+        except discord.HTTPException as exc:
+            log.info("The DM about a failed announcement to %s failed: %s", member.id, exc)
 
     def _persons(self, notice: dict[str, Any]) -> list[int]:
         return [int(p) for p in notice.get("persons") or [] if str(p).isdigit()]
@@ -207,6 +242,47 @@ class Delivery:
                                            "report: Edit attendance."), self.language,
                                           title=render.plain(data.get("title") or "?"),
                                           count=int(data.get("to_confirm") or 0)))
+
+    async def announcement(self, notice: dict[str, Any]) -> Outcome:
+        """An organiser's announcement (the supervisor's docs/PLAN-announcements.md): posted in the operation's channel
+        under its messages, as the reminders (the bot's own message, outside the stored ids), never in the thread or
+        by DM. ``📢 Announcement from @author``, the text as written, then the mentions: the notice's persons, or for
+        ``roles`` the announcement role and the operation's climate role. Only those are pinged: a mention typed in
+        the text pings nobody. A channel gone or archived fails the notice; the supervisor then tells the staff log
+        and the author hears it by DM (:meth:`activity`)."""
+        guild = self.guild()
+        if guild is None:
+            raise Later("not connected to the server yet")
+        data = notice.get("data") or {}
+        row = await self.s.channels.row(int(notice["operation_id"])) \
+            if self.s.channels is not None and notice.get("operation_id") is not None else None
+        if row is None or not row.channel_id or row.gone_at is not None or row.exported_at is not None:
+            return failed("no_channel")
+        if row.archived_at is not None:
+            return failed("channel_archived")
+        channel = guild.get_channel(row.channel_id)
+        if channel is None:
+            return failed("no_channel")
+        if row.category_id and getattr(channel, "category_id", row.category_id) != row.category_id:
+            return failed("channel_archived")  # (not where the bot put it: moved by an archive cut short)
+        body = render.shout(data.get("by"), self.language) + "\n\n" + str(data.get("text") or "")
+        users, roles = self._persons(notice), []
+        if data.get("audience") == "roles":
+            roles = [r for r in dict.fromkeys((self.s.ids.announcement, _role(data.get("climate_role_id")))) if r]
+        messages = _chunks(body[:render.MAX_CONTENT], [f"<@{u}>" for u in users] + [f"<@&{r}>" for r in roles])
+        for index, content in enumerate(messages):
+            allowed = discord.AllowedMentions(
+                everyone=False, users=[discord.Object(u) for u in users if f"<@{u}>" in content],
+                roles=[discord.Object(r) for r in roles if f"<@&{r}>" in content])
+            try:
+                await channel.send(content, allowed_mentions=allowed)
+            except discord.HTTPException as exc:
+                if index == 0:
+                    return failed(f"discord: {exc.status} {exc.text}".strip()[:200])
+                log.warning("The mentions of the announcement %s in OP-%s were cut short: %s", notice.get("id"),
+                            notice.get("operation_id"), exc)
+                break
+        return delivered()
 
     async def profile_failed(self, notice: dict[str, Any]) -> Outcome:
         data = notice.get("data") or {}

@@ -65,6 +65,13 @@ def refusal(code: str | None, body: Any, locale: Any) -> str | None:
         servers = [s for s in body.get("servers") or [] if isinstance(s, dict)][:20]
         return t("No server is free for a test:", locale) + "".join(
             f"\n- {s.get('name') or s.get('slug')}: {why.get(str(s.get('code')), s.get('reason') or '?')}" for s in servers)
+    params = body.get("params") if isinstance(body.get("params"), dict) else {}
+    if code == "announce_too_soon":
+        return t("An announcement mentioned people a short time ago: wait {minutes} min to mention them again, or send "
+                 "it without mentions.", locale, minutes=params.get("minutes") or "?")
+    if code == "announce_too_late":
+        return t("The operation ended more than {days} days ago: its channel is archived.", locale,
+                 days=params.get("days") or 7)
     if code == "too_many_names":
         return t("{names} names for {slots} slots: write the squad's slots in the ORBAT first.", locale,
                  names=body.get("names") or "?", slots=body.get("slots") or "?")
@@ -136,6 +143,10 @@ def refusal(code: str | None, body: Any, locale: Any) -> str | None:
         "test_running": t("A test of this operation runs already: open the panel again.", locale),
         "no_test": t("No test of this operation runs.", locale),
         "test_limit": t("The test can't be longer: an operation needs the server after it.", locale),
+        # announcements in the operation's channel (the supervisor's docs/PLAN-announcements.md)
+        "announce_not_published": t("Announcements go to the operation's channel only after it is published.", locale),
+        "announce_roles": t("Only staff with Manage operations mention the announcement roles.", locale),
+        "empty": t("The announcement is empty.", locale),
         # attendance, ratings, erasure
         "not_started": t("The operation hasn't started yet: cancel it instead.", locale),
         "no_report": t("There is no attendance report yet.", locale),

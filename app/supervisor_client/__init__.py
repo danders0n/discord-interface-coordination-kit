@@ -21,6 +21,7 @@ UPLOAD_TIMEOUT = aiohttp.ClientTimeout(total=600)  # a mission of a few hundred 
 SERVER_TIMEOUT = aiohttp.ClientTimeout(total=180)  # an operation's server: a graceful stop, then a start
 SERVER_ACTIONS = ("start", "stop", "restart")
 TEST_ACTIONS = ("start", "restart", "extend", "stop")
+ANNOUNCE_AUDIENCES = ("none", "attending", "reserve", "roles")
 # The stream sends a keep-alive every 15 s: a minute of silence means the connection is dead.
 STREAM_TIMEOUT = aiohttp.ClientTimeout(total=None, sock_connect=30, sock_read=60)
 ACT_AS_HEADER = "X-Act-As"
@@ -459,6 +460,16 @@ class SupervisorClient:
         assert action in TEST_ACTIONS
         return await self.request("POST", f"/api/operations/{int(op_id)}/test", act_as=act_as,
                                   json={"action": action, "confirm": confirm}, timeout=SERVER_TIMEOUT)
+
+    async def announce(self, act_as: int, op_id: int, text: str, audience: str = "none") -> dict[str, Any]:
+        """An announcement in the operation's channel (its organisers, or Manage operations; ``audience``: ``none``,
+        ``attending``, ``reserve`` or ``roles``): the supervisor adds an ``announcement`` notice, which the bot posts.
+        ``{id, audience, mentions, expires_at}``. Refusals: ``announce_not_published``, ``announce_too_late``,
+        ``announce_roles``, ``announce_too_soon`` (``params.minutes``, ``until``), ``empty``, ``too_long``. Not
+        queued: late news is worse than none."""
+        assert audience in ANNOUNCE_AUDIENCES
+        return await self.request("POST", f"/api/operations/{int(op_id)}/announcements", act_as=act_as,
+                                  json={"text": text, "audience": audience})
 
     async def correct_attendance(self, act_as: int, op_id: int, person_ids: list[int], status: str) -> dict[str, Any]:
         """``attended``, ``no_show`` or ``excused`` for these persons (one missing from the report is added)."""

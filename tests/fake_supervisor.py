@@ -44,7 +44,7 @@ TOKEN = "test-token"
 ALL = ["events_stream", "heartbeat", "members", "act_as", "notices", "steam_links", "operations", "operation_feed",
        "operation_files", "orbat", "signups", "offers", "orbat_templates", "approval", "operation_attendance",
        "ratings", "reports", "erasure", "heartbeat_state", "system_events", "operation_server",
-       "operation_channel_lost", "operation_moved"]
+       "operation_channel_lost", "operation_moved", "operation_announce"]
 TZ = ZoneInfo("Europe/Warsaw")
 KINDS = ("internal", "guest", "hosted", "zeus", "training")
 COMING = ("zeus", "training")
@@ -58,6 +58,12 @@ OTHERS = ("guest", "hosted")  # kinds whose ORBAT may give a squad to another gr
 GROUP_MARK = re.compile(r"@\s*([^\s<{}@]*)")
 TIMES = ("assembly_at", "start_at", "signup_opens_at", "signup_closes_at")
 PUBLISH, SIGNUP, APPROVE = "operations.publish", "operations.signup", "operations.approve"
+MANAGE = "operations.manage"
+AUDIENCES = ("none", "attending", "reserve", "roles")
+MENTIONING = ("attending", "reserve", "roles")  # these wait for the cooldown
+ANNOUNCE_TTL = timedelta(hours=2)
+AFTER_END = timedelta(days=7)
+MAX_ANNOUNCEMENT = 1800
 SLOT_LINE = re.compile(r"^(?P<lock>!)?\s*(?P<name>.*?)(?:\s+x(?P<count>\d+))?(?:\s*\[(?P<role>[^\[\]]*)\])?"
                        r"(?:\s+x(?P<count2>\d+))?\s*$", re.IGNORECASE)
 
@@ -188,6 +194,9 @@ class State:
     # The supervisor's phase 5: the rating window and the erasures' counter.
     rating_days: int = 3
     erasures: int = 0
+    # Announcements in an operation's channel (the supervisor's docs/PLAN-announcements.md): the wait between those
+    # that mention someone (operations.announce_cooldown_minutes).
+    announce_cooldown_minutes: int = 10
 
     # ------------------------------------------------------------ the front end
 
@@ -707,6 +716,57 @@ class State:
             return "test_too_late"
         return None if op.get("profile_built") else "test_not_built"
 
+    def may_edit(self, op: dict[str, Any], person: dict[str, Any] | None) -> bool:
+        """An organiser, or Manage operations (the real ``may_edit``)."""
+        return person is not None and (self.organises(op, person) or MANAGE in person["permissions"])
+
+    def announce_refusal(self, op: dict[str, Any]) -> dict[str, Any] | None:
+        """Why the operation takes no announcement now (the real ``Announcements.refusal``)."""
+        key = f"OP-{op['id']}"
+        if op["status"] not in ("published", "ended"):
+            return {"code": "announce_not_published", "params": {"op": key, "status": op["status"]},
+                    "detail": f"{key} is {op['status']}: announcements go to its channel only after it is published"}
+        ended = op.get("ended_at") or op["start_at"] + timedelta(minutes=op["duration_minutes"])
+        if op["status"] == "ended" and self.now >= ended + AFTER_END:
+            return {"code": "announce_too_late", "params": {"op": key, "days": AFTER_END.days},
+                    "detail": f"{key} ended more than {AFTER_END.days} days ago: its channel is archived"}
+        return None
+
+    def announce_wait(self, op: dict[str, Any]) -> datetime | None:
+        """When the next announcement with mentions may go (None: now)."""
+        if self.announce_cooldown_minutes <= 0:
+            return None
+        since = self.now - timedelta(minutes=self.announce_cooldown_minutes)
+        sent = [datetime.fromisoformat(n["created_at"]) for n in self.notices
+                if n["kind"] == "announcement" and n["operation_id"] == op["id"]
+                and n["data"].get("audience") in MENTIONING and datetime.fromisoformat(n["created_at"]) > since]
+        return max(sent) + timedelta(minutes=self.announce_cooldown_minutes) if sent else None
+
+    def who(self, person: dict[str, Any] | None) -> dict[str, Any]:
+        """``by`` in activity lines and notices: ``{name, discord_id}``."""
+        if person is None:
+            return {"name": "supervisor", "discord_id": None}
+        return {"name": (person["account"] or {}).get("username", person["username"]), "discord_id": person["discord_id"]}
+
+    def activity(self, event: str, op: dict[str, Any] | None, by: dict[str, Any] | None, text: str,
+                 **fields: Any) -> dict[str, Any]:
+        """A staff-log line (an ``activity`` notice), as the real ``activity.add`` makes it."""
+        data: dict[str, Any] = {"event": event, "by": by, **fields}
+        if op is not None:
+            data |= {"key": f"OP-{op['id']}", "title": op["title"]}
+        data["text"] = text
+        return self.notice("activity", data=data, operation_id=op["id"] if op is not None else None)
+
+    def announce_failed(self, row: dict[str, Any], reason: str | None) -> None:
+        """The staff-log line of an announcement the bot could not post, or that expired (the real ``failed``)."""
+        if row["kind"] != "announcement":
+            return
+        data = row["data"]
+        op = self.operations.get(row["operation_id"])
+        by = data.get("by") or {"name": "?", "discord_id": None}
+        self.activity("operation.announce_failed", op, by, f"the announcement of @{by['name']} was not posted ({reason})",
+                      reason=reason or "unknown", audience=data.get("audience"), notice=row["id"])
+
     def actions(self, op: dict[str, Any], person: dict[str, Any]) -> list[str]:
         out, organiser = [], self.organises(op, person)
         if organiser and self.window_active(op):
@@ -726,6 +786,8 @@ class State:
         if APPROVE in person["permissions"] and any(r["state"] == "pending" and r["requested_by"] != (
                 person["account"] or {}).get("username") for r in op["requests"]):
             out.append("decide")
+        if self.may_edit(op, person) and self.announce_refusal(op) is None:
+            out += ["announce", "announce_roles"] if MANAGE in person["permissions"] else ["announce"]
         return out
 
     @staticmethod
@@ -788,7 +850,9 @@ class State:
                     actions.append("correct")
             if op["status"] == "published" and self.now >= op["start_at"] and self.organises(op, person):
                 actions.append("end_operation")
-            data["my"] = {"organiser": self.organises(op, person), "actions": actions, **mine}
+            refusal = self.announce_refusal(op) if self.may_edit(op, person) else None
+            data["my"] = {"organiser": self.organises(op, person), "actions": actions, **mine,
+                          "refused": {"announce": refusal} if refusal else {}}
         return data
 
     def may_see(self, op: dict[str, Any], person: dict[str, Any] | None) -> bool:
@@ -965,6 +1029,7 @@ def make_app(state: State | None = None) -> web.Application:
                 continue
             if datetime.fromisoformat(row["expires_at"]) <= state.now:
                 row["state"] = "expired"
+                state.announce_failed(row, "expired")
                 continue
             out.append(row)
         return web.json_response({"notices": out[:limit]})
@@ -977,7 +1042,10 @@ def make_app(state: State | None = None) -> web.Application:
         if row is None:
             return _error(404, f"Notice {request.match_info['notice_id']} not found")
         body = await request.json()
+        first = row["state"] == "new"
         row["state"], row["reason"] = body["state"], body.get("reason")
+        if first and body["state"] == "failed":
+            state.announce_failed(row, body.get("reason"))
         return web.json_response(row)
 
     async def notice_claim(request: web.Request) -> web.Response:
@@ -1837,6 +1905,53 @@ def make_app(state: State | None = None) -> web.Application:
         state._touch(op, _actor(request), ["server"], f"server_{action}", revision=False)
         return _reply(op, request)
 
+    async def announce(request: web.Request) -> web.Response:
+        """An announcement in the operation's channel (the real ``Announcements.send``): the organisers or Manage
+        operations, published or ended less than 7 days ago, ``roles`` for Manage operations only, the cooldown for
+        those that mention someone; adds the ``announcement`` notice and the ``operation.announced`` line."""
+        op = _get(request)
+        if isinstance(op, web.Response):
+            return op
+        body = await request.json()
+        text, audience = str(body["text"] or "").strip(), body.get("audience", "none")
+        if not text:
+            return _refuse("empty", "The announcement is empty", 422)
+        if len(text) > MAX_ANNOUNCEMENT:
+            return _refuse("too_long", f"The announcement is longer than {MAX_ANNOUNCEMENT} characters", 422)
+        person, key = _person(request), f"OP-{op['id']}"
+        if not state.may_edit(op, person):
+            return _refuse("not_allowed", f"Only the organisers of {key} (or Manage operations) may announce in its "
+                                          "channel", 403)
+        if reason := state.announce_refusal(op):
+            return _refuse(reason["code"], reason["detail"], params=reason["params"])
+        if audience == "roles" and MANAGE not in person["permissions"]:
+            return _refuse("announce_roles", "Only Manage operations may mention the announcement roles", 403)
+        if audience in MENTIONING and (until := state.announce_wait(op)) is not None:
+            minutes = max(1, -(-int((until - state.now).total_seconds()) // 60))
+            return _refuse("announce_too_soon", f"An announcement of {key} mentioned people a short time ago: wait "
+                                                f"{minutes} min to mention people again, or send it without mentions",
+                           params={"op": key, "minutes": minutes}, until=until.isoformat())
+        persons: list[str] = []
+        if audience in ("attending", "reserve"):
+            ids = [s["holder"] for s in state.slots(op) if s.get("holder")]
+            ids += [e["person_id"] for e in op["signups"] if e["status"] == "coming"]
+            if audience == "reserve":
+                ids += [e["person_id"] for e in sorted((e for e in op["signups"] if e["status"] == "reserve"),
+                                                       key=lambda e: e["reserve_position"])]
+            found = [state.by_person(i) for i in ids]
+            persons = list(dict.fromkeys(p["discord_id"] for p in found if p is not None and p["in_guild"]))
+        by = state.who(person)
+        data: dict[str, Any] = {"key": key, "title": op["title"], "text": text, "audience": audience, "by": by}
+        if audience == "roles":
+            data["climate_role_id"] = op["climate_role_id"]
+        row = state.notice("announcement", persons=persons, data=data, operation_id=op["id"],
+                           expires_at=state.now + ANNOUNCE_TTL)
+        count = None if audience == "roles" else len(persons)
+        state.activity("operation.announced", op, by, f"@{by['name']} posted an announcement in its channel",
+                       audience=audience, count=count)
+        return web.json_response({"id": row["id"], "audience": audience, "mentions": len(persons),
+                                  "expires_at": row["expires_at"]}, status=201)
+
     async def operation_test(request: web.Request) -> web.Response:
         """A test before the window (the real ``Testing.control``): on its own server, or on ``spare`` when that is
         busy (``busy_servers``: slug -> code)."""
@@ -2117,6 +2232,7 @@ def make_app(state: State | None = None) -> web.Application:
     add.add_post("/api/operations/{op_id:\\d+}/end", end_operation)
     add.add_post("/api/operations/{op_id:\\d+}/server", operation_server)
     add.add_post("/api/operations/{op_id:\\d+}/test", operation_test)
+    add.add_post("/api/operations/{op_id:\\d+}/announcements", announce)
     add.add_put("/api/operations/{op_id:\\d+}/attendance", correct_attendance)
     add.add_post("/api/operations/{op_id:\\d+}/attendance/remove", remove_attendance)
     add.add_put("/api/operations/{op_id:\\d+}/rating", rate)
