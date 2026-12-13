@@ -945,5 +945,33 @@
   "The operation ended more than {days} days ago: its channel is archived.": "Operacja skończyła się ponad {days} dni temu: jej kanał jest zarchiwizowany.",
   "Announcements go to the operation's channel only after it is published.": "Ogłoszenia trafiają na kanał operacji dopiero po jej opublikowaniu.",
   "Only staff with Manage operations mention the announcement roles.": "Role ogłoszeń oznacza tylko obsługa z uprawnieniem „Zarządzanie operacjami”.",
-  "This operation's channel is archived: announcements can't be posted there any more.": "Kanał tej operacji jest zarchiwizowany: nie można już na nim publikować ogłoszeń."
+  "This operation's channel is archived: announcements can't be posted there any more.": "Kanał tej operacji jest zarchiwizowany: nie można już na nim publikować ogłoszeń.",
+  "{title} has a new kind: {kind}. You are on the Coming list.": "{title} ma nowy rodzaj: {kind}. Jesteś na liście „Będę”.",
+  "{title} has a new kind: {kind}. The Coming list is full: you are on Maybe coming.": "{title} ma nowy rodzaj: {kind}. Lista „Będę” jest pełna: jesteś na liście „Może będę”.",
+  "{title} has a new kind: {kind}, with an ORBAT. You are on the reserve list: take a free slot in the channel.": "{title} ma nowy rodzaj: {kind}, z ORBAT-em. Jesteś na liście rezerwowej: zajmij wolny slot na kanale.",
+  "{title} has a new kind: {kind}. Your sign-up stays as it is.": "{title} ma nowy rodzaj: {kind}. Twój zapis się nie zmienia.",
+  "{by} changed the kind of {operation}: {before} → {after}.": "{by} zmienia rodzaj {operation}: {before} → {after}.",
+  "Also: {changes}.": "Także: {changes}.",
+  "{count} member now Coming": {
+    "one": "{count} osoba teraz w „Będę”",
+    "few": "{count} osoby teraz w „Będę”",
+    "many": "{count} osób teraz w „Będę”"
+  },
+  "{count} member now on the reserve list": {
+    "one": "{count} osoba teraz na liście rezerwowej",
+    "few": "{count} osoby teraz na liście rezerwowej",
+    "many": "{count} osób teraz na liście rezerwowej"
+  },
+  "{count} member on Maybe coming (over the limit)": {
+    "one": "{count} osoba w „Może będę” (ponad limit)",
+    "few": "{count} osoby w „Może będę” (ponad limit)",
+    "many": "{count} osób w „Może będę” (ponad limit)"
+  },
+  "Sign-ups: {moves}.": "Zapisy: {moves}.",
+  "The ORBAT ({count} slot) was removed.": {
+    "one": "ORBAT ({count} slot) został usunięty.",
+    "few": "ORBAT ({count} sloty) został usunięty.",
+    "many": "ORBAT ({count} slotów) został usunięty."
+  },
+  "Removed: {files}.": "Usunięto: {files}."
 }

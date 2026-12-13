@@ -856,6 +856,25 @@ operations, post an announcement into the operation's own channel, mentioning it
   Zeus and staff audiences, the command, the delivery and its mentions, chunks, failures with the DM, the panel
   after the end, the wordings).
 
+### A published operation's new kind (2026-12-13)
+
+The supervisor's `docs/PLAN-operation-kind.md` (*For the bot*): staff give a published operation another kind before
+its quiet period (console only, `operations.override` with a reason; capability `operation_kind_change`). The
+supervisor carries the sign-ups over: to Zeus / training the slot holders, then the reserve list, become Coming up to
+the sign-up limit and the rest *Maybe coming*, the ORBAT goes; from Zeus / training those Coming go to the reserve
+list; between kinds with an ORBAT, or between Zeus and training, nothing moves.
+
+- **`kind_changed`** notice, one per `place` (`coming`, `maybe`, `reserve`, `kept`) to the persons now there: a ping
+  in the thread (by DM without one) with the new kind (`new_kind_name`, translated when it is the default) and the
+  reason. Nothing else on Discord changes by hand: the channel redraws from the change feed as for any edit (the
+  ORBAT pages give way to the Coming list, or back; `sync.plan` deletes the messages no longer wanted), the sign-up
+  buttons follow the kind, and reminders read the operation as stored, the slot holders and Coming of the new kind.
+- **Staff log:** `operation.kind_changed` (the old and new kind, the other details changed with it, where the
+  sign-ups went in counts, the ORBAT's slots and the files removed, the reason).
+- The fake's `change_kind` does what the real override does. An older supervisor sends neither. Tests:
+  `tests/test_signup.py` (both directions on one channel, the pings per place, the staff line),
+  `tests/test_activity.py`.
+
 ### Next
 
 The rest of phase 6, which needs the owner: the test instance against a scratch supervisor (its own checkout and data

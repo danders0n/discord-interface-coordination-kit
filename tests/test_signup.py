@@ -435,6 +435,42 @@ async def test_a_moved_notice_pings_those_taking_part_and_goes_by_dm_without_a_c
     assert dm.startswith("Ibis ma nowe godziny:") and "Powód" not in dm
 
 
+async def test_a_new_kind_redraws_the_channel_and_tells_each_member_where_they_are(front, guild, fake):
+    """Staff change a published operation's kind (the supervisor's override): the ORBAT pages give way to the Coming
+    list and back, with no message of the old shape left, and each place hears its own ping."""
+    op = published(fake)
+    ids = slots(fake, op)
+    fake.sign(op["id"], 1, slot_id=ids["Alpha/Lead"])
+    fake.sign(op["id"], 2, status="reserve")
+    await run(front)
+    channel = await channel_of(front, guild, op)
+    assert any("**Alpha**" in text for text in texts(channel))
+
+    fake.change_kind(op["id"], "zeus", signup_limit=1)
+    await run(front)
+    await front.notices.run_once()
+    channel = await channel_of(front, guild, op)
+    board = "\n".join(texts(channel))
+    assert "**Będę** (1/1)\n<@1>" in board and "**Może będę** (1)\n<@2>" in board
+    assert "**Alpha**" not in board and board.count("**Będę**") == 1
+    thread = guild.get_thread((await row(front, op["id"])).thread_id)
+    pings = [m.text for m in thread.sent]
+    assert "Ibis ma nowy rodzaj: Zeus. Jesteś na liście „Będę”. Powód: It grew <@1>" in pings
+    assert "Ibis ma nowy rodzaj: Zeus. Lista „Będę” jest pełna: jesteś na liście „Może będę”. Powód: It grew <@2>" in pings
+    staff = [s.partition(" ")[2] for s in front.staff.drain()]
+    assert f"<@1> zmienia rodzaj **Ibis** (<#{channel.id}>): Wewnętrzna → Zeus. Zapisy: 1 osoba teraz w „Będę”, " \
+           "1 osoba w „Może będę” (ponad limit). ORBAT (4 sloty) został usunięty. Powód: It grew" in staff
+
+    fake.change_kind(op["id"], "internal", reason="")
+    fake.set_orbat(op["id"], ORBAT)
+    await run(front)
+    await front.notices.run_once()
+    board = "\n".join(texts(channel))
+    assert "**Alpha**" in board and "**Będę**" not in board
+    assert thread.sent[-1].text == "Ibis ma nowy rodzaj: Wewnętrzna, z ORBAT-em. Jesteś na liście rezerwowej: zajmij " \
+                                   "wolny slot na kanale. <@1>"
+
+
 async def test_a_cancelled_operations_ping_reaches_its_archived_thread(front, guild, fake):
     op = published(fake)
     await run(front)

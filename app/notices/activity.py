@@ -216,6 +216,38 @@ def _cancelled_late(x: _Line) -> list[str]:
               "{reason}", x.language, by=x.by, operation=x.operation, reason=x.text(x.get("reason")))]
 
 
+def _kind_changed(x: _Line) -> list[str]:
+    """Staff gave a published operation another kind (``operations.override``): the other details it changed with
+    it, where the sign-ups went (counts), the ORBAT and the files the new kind can't have, the reason."""
+    language = x.language
+    out = [t("{by} changed the kind of {operation}: {before} → {after}.", language, by=x.by, operation=x.operation,
+             before=x.kind(x["old_kind"]), after=x.kind(x["new_kind"]))]
+    if x.get("changes"):
+        out.append(t("Also: {changes}.", language, changes="; ".join(
+            f"{_label(c['field'], language)} {_value(x, c['field'], c.get('old'))} → {_value(x, c['field'], c.get('new'))}"
+            for c in x["changes"])))
+    moves = []
+    if x.get("to_coming"):
+        moves.append(t(("{count} member now Coming", "{count} members now Coming"), language, count=int(x["to_coming"])))
+    if x.get("to_reserve"):
+        moves.append(t(("{count} member now on the reserve list", "{count} members now on the reserve list"), language,
+                       count=int(x["to_reserve"])))
+    if x.get("to_maybe"):
+        moves.append(t(("{count} member on Maybe coming (over the limit)", "{count} members on Maybe coming (over the "
+                        "limit)"), language, count=int(x["to_maybe"])))
+    if moves:
+        out.append(t("Sign-ups: {moves}.", language, moves=", ".join(moves)))
+    if x.get("orbat_slots"):
+        out.append(t(("The ORBAT ({count} slot) was removed.", "The ORBAT ({count} slots) was removed."), language,
+                     count=int(x["orbat_slots"])))
+    if x.get("files"):
+        names = {"preset": t("Preset", language), "preset_compat": t("Preset without the DLC", language),
+                 "mission": t("Mission", language)}
+        out.append(t("Removed: {files}.", language, files=", ".join(names.get(f, x.text(str(f))) for f in x["files"])))
+    out.append(t("Reason: {reason}", language, reason=x.text(x.get("reason"))))
+    return [" ".join(out)]
+
+
 def _requirements_missed(x: _Line) -> list[str]:
     """A Zeus operation's sign-up closed short of its minimum (``players`` short, ``roles`` as "Medic 0/1")."""
     parts = [t(("{count} player short", "{count} players short"), x.language, count=int(x["players"]))] \
@@ -500,7 +532,7 @@ WORDINGS: dict[str, Callable[[_Line], list[str]]] = {
     "operation.opord": _opord, "operation.organisers": _organisers, "operation.file": _file,
     "operation.mission": _mission, "operation.published": _published, "operation.submitted": _simple("submitted"),
     "operation.withdrawn": _simple("withdrawn"), "operation.cancelled": _cancelled, "operation.deleted": _deleted,
-    "operation.moved": _moved, "operation.cancelled_late": _cancelled_late, "operation.ended": _ended, "operation.extended": _extended, "operation.profile_build": _simple("profile_build"),
+    "operation.moved": _moved, "operation.cancelled_late": _cancelled_late, "operation.kind_changed": _kind_changed,"operation.ended": _ended, "operation.extended": _extended, "operation.profile_build": _simple("profile_build"),
     "operation.server": _server, "operation.server_failed": _server_failed,
     "operation.test": _test, "operation.test_failed": _test_failed,
     "operation.announced": _announced, "operation.announce_failed": _announce_failed,

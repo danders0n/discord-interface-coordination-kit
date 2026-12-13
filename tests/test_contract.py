@@ -37,7 +37,8 @@ def test_the_fake_serves_nothing_outside_the_contract():
 def test_the_copy_is_the_supervisors_current_contract():
     if not SUPERVISOR.is_file():
         pytest.skip("the supervisor's checkout is not next to this one")
-    assert CONTRACT.read_bytes() == SUPERVISOR.read_bytes(), "run python scripts/sync_contract.py"
+    lines = lambda path: path.read_bytes().replace(b"\r\n", b"\n")  # noqa: E731  (a checkout's line endings vary)
+    assert lines(CONTRACT) == lines(SUPERVISOR), "run python scripts/sync_contract.py"
 
 
 def test_the_check_catches_what_the_supervisor_would_refuse():
