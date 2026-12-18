@@ -68,6 +68,7 @@ class Delivery:
         notices.register("activity", self.activity)
         notices.register("cancelled", self.cancelled)
         notices.register("moved", self.moved)
+        notices.register("kind_changed", self.kind_changed)
         notices.register("requirements_missed", self.requirements_missed)
         notices.register("slot_lost", self.slot_lost)
         notices.register("attendance_reported", self.attendance_reported)
@@ -204,6 +205,28 @@ class Delivery:
                  title=render.plain(data.get("title") or "?"), assembly=_when(data.get("assembly_at")) or "—",
                  start=_when(data.get("start_at")) or "—",
                  length=render.duration(int(minutes), self.language) if minutes is not None else "—")
+        if data.get("reason"):
+            text += " " + t("Reason: {reason}", self.language, reason=render.plain(data["reason"]))
+        return await self._ping(notice, text)
+
+    async def kind_changed(self, notice: dict[str, Any]) -> Outcome:
+        """Staff gave a published operation another kind (the supervisor's override): one notice per ``place``, to
+        the persons now there (``coming``, ``reserve``, ``maybe``; ``kept``: their slot or Coming stays), with the
+        reason. The channel redraws itself from the change feed."""
+        data = notice.get("data") or {}
+        fields = {"title": render.plain(data.get("title") or "?"),
+                  "kind": render.kind_name(data.get("new_kind") or "", data.get("new_kind_name"), self.language)}
+        place = data.get("place")
+        if place == "coming":
+            text = t("{title} has a new kind: {kind}. You are on the Coming list.", self.language, **fields)
+        elif place == "maybe":
+            text = t("{title} has a new kind: {kind}. The Coming list is full: you are on Maybe coming.",
+                     self.language, **fields)
+        elif place == "reserve":
+            text = t("{title} has a new kind: {kind}, with an ORBAT. You are on the reserve list: take a free slot in "
+                     "the channel.", self.language, **fields)
+        else:
+            text = t("{title} has a new kind: {kind}. Your sign-up stays as it is.", self.language, **fields)
         if data.get("reason"):
             text += " " + t("Reason: {reason}", self.language, reason=render.plain(data["reason"]))
         return await self._ping(notice, text)

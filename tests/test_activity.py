@@ -124,6 +124,19 @@ def test_the_overrides():
         "Reason: Channel deleted")
 
 
+def test_a_new_kind():
+    full = line("operation.kind_changed", by=ANNA, reason="It grew", old_kind="internal", new_kind="zeus",
+                changes=[{"field": "signup_limit", "old": None, "new": 20}], to_coming=3, to_reserve=None, to_maybe=1,
+                orbat_slots=12, files=["preset", "mission"])
+    assert full == ("<@11> changed the kind of **Zeus night** (<#55>): Internal → Zeus. Also: Sign-up limit none → 20. "
+                    "Sign-ups: 3 members now Coming, 1 member on Maybe coming (over the limit). The ORBAT (12 slots) "
+                    "was removed. Removed: Preset, Mission. Reason: It grew")
+    assert line("operation.kind_changed", "pl", channel_id=None, by=MM, reason="Mniej chętnych", old_kind="zeus",
+                new_kind="internal", to_reserve=5) == (
+        "@mm zmienia rodzaj **Zeus night**: Zeus → Wewnętrzna. Zapisy: 5 osób teraz na liście rezerwowej. "
+        "Powód: Mniej chętnych")
+
+
 def test_what_isnt_known_is_the_supervisors_text():
     assert describe({"event": "operation.teleported", "text": "OP-7 Zeus night: *beamed* up"}, "pl") == \
         "OP-7 Zeus night: \\*beamed\\* up"
@@ -137,7 +150,7 @@ def test_every_event_of_the_supervisor_is_worded():
     assert set(WORDINGS) == {
         "operation.created", "operation.copied", "operation.changed", "operation.opord", "operation.organisers",
         "operation.file", "operation.mission", "operation.published", "operation.submitted", "operation.withdrawn",
-        "operation.cancelled", "operation.moved", "operation.cancelled_late", "operation.deleted", "operation.ended", "operation.extended", "operation.profile_build",
+        "operation.cancelled", "operation.moved", "operation.cancelled_late", "operation.kind_changed", "operation.deleted", "operation.ended", "operation.extended", "operation.profile_build",
         "operation.profile_built", "operation.signup_opened", "operation.signup_closed",
         "operation.requirements_missed", "operation.server", "operation.server_failed", "operation.test",
         "operation.test_failed", "operation.announced", "operation.announce_failed", "orbat.set", "orbat.cleared",

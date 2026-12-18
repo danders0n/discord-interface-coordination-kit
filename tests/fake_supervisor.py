@@ -44,7 +44,7 @@ TOKEN = "test-token"
 ALL = ["events_stream", "heartbeat", "members", "act_as", "notices", "steam_links", "operations", "operation_feed",
        "operation_files", "orbat", "signups", "offers", "orbat_templates", "approval", "operation_attendance",
        "ratings", "reports", "erasure", "heartbeat_state", "system_events", "operation_server",
-       "operation_channel_lost", "operation_moved", "operation_announce"]
+       "operation_channel_lost", "operation_moved", "operation_announce", "operation_kind_change"]
 TZ = ZoneInfo("Europe/Warsaw")
 KINDS = ("internal", "guest", "hosted", "zeus", "training")
 COMING = ("zeus", "training")
@@ -285,6 +285,52 @@ class State:
             op["ended_at"] = self.now
         op.update(fields)
         self._touch(op, by, list(fields), "updated", revision)
+        return op
+
+    def change_kind(self, op_id: int, kind: str, *, reason: str = "It grew", by: str = "anna",
+                    **fields: Any) -> dict[str, Any]:
+        """Staff give a published operation another kind (the real ``override_kind``, console only): the sign-ups
+        go where the new kind has a place for them (``Signups.convert_kind``), the ORBAT goes to Zeus / training,
+        one ``kind_changed`` notice per place and the ``operation.kind_changed`` staff-log line."""
+        op = self.operations[op_id]
+        old, moves = op["kind"], {"coming": [], "reserve": [], "maybe": [], "kept": []}
+        orbat_slots = 0
+        op["kind"] = kind
+        op.update(fields)
+        if old not in COMING and kind in COMING:  # holders, then the reserve list: Coming up to the limit, then Maybe
+            queue = [(s["holder"], s["locked"]) for s in self.slots(op) if s["holder"] is not None]
+            queue += [(e["person_id"], e["assigned"]) for e in sorted(
+                (e for e in op["signups"] if e["status"] == "reserve"), key=lambda e: e["reserve_position"])]
+            orbat_slots = len(self.slots(op))
+            op["squads"], op["offers"] = [], []
+            for person_id, assigned in queue:
+                if op["signup_limit"] and len(moves["coming"]) >= op["signup_limit"]:
+                    self._list(op, person_id, "maybe")
+                    moves["maybe"].append(person_id)
+                else:
+                    self._list(op, person_id, "coming", assigned=assigned)
+                    moves["coming"].append(person_id)
+        elif old in COMING and kind not in COMING:  # Coming -> the reserve list, in order (their role goes)
+            for entry in [e for e in op["signups"] if e["status"] == "coming"]:
+                self._list(op, entry["person_id"], "reserve", assigned=entry["assigned"])
+                moves["reserve"].append(entry["person_id"])
+        elif kind not in COMING:
+            moves["kept"] = [s["holder"] for s in self.slots(op) if s["holder"] is not None]
+        else:
+            moves["kept"] = [e["person_id"] for e in op["signups"] if e["status"] == "coming"]
+        actor = self.who(next((p for p in self.persons.values() if p["username"] == by), None))
+        self.activity("operation.kind_changed", op, actor, f"@{by} changed its kind from {old} to {kind}",
+                      reason=reason, old_kind=old, new_kind=kind, changes=None,
+                      to_coming=len(moves["coming"]) or None, to_reserve=len(moves["reserve"]) or None,
+                      to_maybe=len(moves["maybe"]) or None, orbat_slots=orbat_slots or None, files=None)
+        for place, person_ids in moves.items():
+            ids = [p["discord_id"] for p in map(self.by_person, person_ids) if p is not None]
+            if ids:
+                self.notice("kind_changed", operation_id=op_id, persons=ids, data={
+                    "key": f"OP-{op_id}", "title": op["title"], "old_kind": old, "new_kind": kind,
+                    "old_kind_name": old.capitalize(), "new_kind_name": kind.capitalize(), "reason": reason,
+                    "place": place})
+        self._touch(op, by, ["kind", *fields, "signups", "orbat"], "kind_changed", revision=True)
         return op
 
     def set_file(self, op_id: int, slot: str, content: bytes, name: str | None = None, **info: Any) -> None:
