@@ -114,21 +114,22 @@ async def test_a_headquarters_without_slots_is_left_out_of_the_list(front, guild
     assert "**Alpha**" in orbat.text and "TF Aegis" not in orbat.text
 
 
-async def test_squads_other_groups_fill_show_without_a_sign_up(front, guild, fake):
+async def test_squads_other_groups_fill_show_as_one_line(front, guild, fake):
     """An external (or hosted) operation's ORBAT may give squads to other groups (``# Name @ACR``): they sign up on
-    their own, so the squad shows its slots without holders, counts apart, and isn't offered in the lists."""
-    fake.groups = [{"id": 7, "acronym": "3RD", "name": "3rd Rangers"}]
+    their own, so the message names them in one line, each group with its squads, never their slots or the names
+    typed into them; the header counts our slots only, and the lists don't offer them."""
+    fake.groups = [{"id": 7, "acronym": "3RD", "name": "3rd Rangers"}, {"id": 8, "acronym": "M*F", "name": "MFO"}]
     op = published(fake, kind="guest", host_group_id=7, how_to_join="ts3",
-                   orbat="# Ours\nLead\n# Theirs < Ours @3rd\nSL\nRifleman x2\n# Platoon HQ @3RD\n")
-    assert [s["name"] for s in fake.operations[op["id"]]["squads"]] == ["Ours", "Theirs", "Platoon HQ"]
-    fake.operations[op["id"]]["squads"][1]["slots"][1]["guest_name"] = "<@1> *Jan* @everyone"
+                   orbat="# Ours\nLead\n# Theirs < Ours @3rd\nSL\nRifleman x2\n# Mortars @M*F\nGunner\n"
+                         "# Platoon HQ @3RD\n")
+    assert [s["name"] for s in fake.operations[op["id"]]["squads"]] == ["Ours", "Theirs", "Mortars", "Platoon HQ"]
+    fake.operations[op["id"]]["squads"][1]["slots"][1]["guest_name"] = "Jan Kowalski"
     await run(front)
     channel = await channel_of(front, guild, op)
     board = "\n".join(texts(channel))
-    assert ("**Theirs** · *3RD zapisuje się na nią u siebie*\n`1.` SL\n"
-            "`2.` Rifleman — \\<@\u200b1\\> \\*Jan\\* @\u200beveryone\n`3.` Rifleman") in board  # (a name, never a mention)
-    assert "**Platoon HQ** · *3RD zapisuje się na nią u siebie*" in board  # (no slots written: still shown)
-    assert "Zajęte sloty: **0/1**" in board and "inne grupy: 3" in board
+    assert "**Ours**\n`1.` Lead — *wolny*\n\n-# Inne grupy: 3RD (Theirs, Platoon HQ) · M\\*F (Mortars)" in board
+    assert "SL" not in board and "Gunner" not in board and "Kowalski" not in board and "**Theirs**" not in board
+    assert "Zajęte sloty: **0/1**" in board and "inne grupy" not in board
     squads = controls(channel.messages[-2].view)[f"squad:{op['id']}:0"]
     assert [o.label for o in squads.options] == ["Ours"]
     taken = acting(front, guild, 3, channel.id)

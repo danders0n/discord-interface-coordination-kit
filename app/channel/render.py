@@ -83,11 +83,6 @@ def plain(text: str) -> str:
     return MARKDOWN.sub(r"\\\1", text or "")
 
 
-def typed_name(name: str) -> str:
-    """Who comes for another group, typed by an organiser: never a mention or a link, only their name."""
-    return plain(name).replace("<", "\\<").replace("[", "\\[").replace("@", "@\u200b")
-
-
 def person(entry: dict[str, Any] | None) -> str:
     """A person of the operation: their mention when the supervisor gave the Discord id, else their name."""
     if not entry:
@@ -341,44 +336,48 @@ def _state_line(op: dict[str, Any], now: datetime, language: str) -> str:
                                                                        when=ts(closes(op), "f"))
 
 
-def _header(op: dict[str, Any], ctx: Context, counted: str, closed: int = 0, other: int = 0) -> str:
-    """``## Sign-up: title``, the start, how many are in (``counted``), the slots closed and those other groups fill,
-    the state."""
+def _header(op: dict[str, Any], ctx: Context, counted: str, closed: int = 0) -> str:
+    """``## Sign-up: title``, the start, how many are in (``counted``), the slots closed, the state."""
     line = f"{t('Start: {when}', ctx.language, when=ts(when(op, 'start_at'), 'F'))} • {counted}"
     if closed:
         line += f" • \U0001F512 {closed}"
-    if other:
-        line += " • " + t("other groups: {count}", ctx.language, count=other)
     return SPACER + "\n".join([f"## {t('Sign-up: {title}', ctx.language, title=plain(op['title']))}", line,
                                _state_line(op, ctx.now, ctx.language)])
 
 
+def others_line(op: dict[str, Any]) -> str | None:
+    """Other groups' squads in one line, each group with its squads in ORBAT order: ``GWAIS (Groupe B, CHAR 32) ·
+    7BOW (Groupe D)``; None without any."""
+    groups: dict[str, list[str]] = {}
+    for squad in op.get("orbat") or []:
+        if theirs(squad):
+            groups.setdefault(plain(squad["group"]["acronym"]), []).append(plain(squad["name"]))
+    return " · ".join(f"{group} ({', '.join(names)})" for group, names in groups.items()) or None
+
+
 def orbat(op: dict[str, Any], ctx: Context) -> list[Message]:
-    """The header, a block per squad (its name in bold, its slots numbered), the other answers, and while sign-up
-    is open the hint to the slot lists under the last message (docs/PLAN.md, decided 2026-11-01)."""
+    """The header, a block per squad of ours (its name in bold, its slots numbered), one line naming the other
+    groups' squads (they sign up on their own: decided 2026-12-18), the other answers, and while sign-up is open the
+    hint to the slot lists under the last message (docs/PLAN.md, decided 2026-11-01)."""
     language, squads, lists = ctx.language, op.get("orbat") or [], op.get("signups") or {}
     counts = op.get("slots") or {}
     blocks = [_header(op, ctx, t("Taken slots: {taken}", language,
                                  taken=f"**{counts.get('taken', 0)}/{counts.get('total', 0)}**"),
-                      counts.get("closed", 0), counts.get("other", 0))]
+                      counts.get("closed", 0))]
     for squad in squads:
-        if theirs(squad):  # another group fills it in its own sign-up: no sign-up here, only the names organisers typed
-            head = f"**{plain(squad['name'])}** · *{t('{group} signs up for it on its own', language, group=plain(squad['group']['acronym']))}*"
-            lines = [f"`{n}.` {plain(slot['name'])}" + (f" — {typed_name(slot['guest_name'])}" if slot.get("guest_name") else "")
-                     for n, slot in enumerate(squad.get("slots") or [], 1)]
-            blocks.append("\n".join([head, *lines]))
-            continue
-        if not squad.get("slots"):  # a headquarters that only holds the tree (the supervisor's diagram)
+        if theirs(squad) or not squad.get("slots"):  # (another group's, or a headquarters that only holds the tree)
             continue
         lines = [_slot_line(n, slot, language) for n, slot in enumerate(squad["slots"], 1)]
         blocks.append("\n".join([f"**{plain(squad['name'])}**", *lines]))
+    if others := others_line(op):
+        blocks.append("-# " + t("Other groups: {groups}", language, groups=others))
     if not squads:
         blocks.append(t("Not set yet.", language))
     for status, name in (("maybe", t("Maybe", language)), ("cant", t("Can't come", language)),
                          ("reserve", t("Reserve list", language))):
         if entries := lists.get(status):
             blocks.append(f"**{name}** ({len(entries)})\n{_mentions(entries, language, ', ', 1000)}")
-    if squads and phase(op, ctx.now) == "open":
+    if ours(op) and phase(op, ctx.now) == "open":
         blocks.append("-# " + t("Pick your squad from the list below, then the slot, and press Sign up. Taking "
                                 "another slot moves your sign-up.", language))
     return [Message(content=text) for text in texts(blocks, "\n\n")]

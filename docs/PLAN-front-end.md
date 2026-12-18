@@ -640,13 +640,15 @@ squads*).
   mods and the map's, `files.preset` with `generated`), which the bot draws as any preset: the channel offers it to
   download and the info's *Modset* counts it.
 - **Other groups' squads** (external and hosted operations): a squad written `# Name @ACR` belongs to that other
-  group, which fills it in its own sign-up. The squad comes with `group`; the ORBAT message draws it with "*ACR signs
-  up for it on its own*" and its slots without holders (shown even without slots), the header counts them apart
-  (`slots.other`), and the squad lists and the organisers' slot tools leave it out (`render.ours()`). Pressing one
-  anyway: `other_group`.
+  group, which fills it in its own sign-up. The squad comes with `group`. The ORBAT message leaves them out: one
+  line after our squads names them, each group with its squads in ORBAT order ("-# *Other groups: GWAIS (Groupe B,
+  CHAR 32) · 7BOW (Groupe D)*", `render.others_line`; decided 2026-12-18, they cluttered the message), the header
+  counts our slots only, and the squad lists and the organisers' slot tools leave them out (`render.ours()`). Only
+  the organisers' ORBAT tool shows their slots, to type the names (`render.nameable()`). Pressing one anyway:
+  `other_group`.
 - The fake supervisor mirrors them (`State.zeus_maps`, `standard_preset` and `zeus_preset()`: the standard preset under its uploaded name, or none, `zeus_map`, `@ACR` in
   `set_orbat`, `other_group`).
-- Tests: `tests/test_signup.py::test_squads_other_groups_fill_show_without_a_sign_up`,
+- Tests: `tests/test_signup.py::test_squads_other_groups_fill_show_as_one_line`,
   `tests/test_organise.py::test_a_zeus_operation_picks_a_map_instead_of_a_preset_and_a_mission`.
 
 ### A Zeus operation's minimum (2026-11-23)

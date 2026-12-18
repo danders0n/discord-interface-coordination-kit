@@ -166,7 +166,6 @@
   "closes {when}": "zamknięcie {when}",
   "Start: {when}": "Start: {when}",
   "Taken slots: {taken}": "Zajęte sloty: {taken}",
-  "other groups: {count}": "inne grupy: {count}",
   "{count} more player": {
     "one": "jeszcze {count} gracz",
     "few": "jeszcze {count} graczy",
@@ -202,7 +201,7 @@
   "Sign-up must close before the start.": "Zapisy muszą się zamknąć przed startem.",
   "Sign-up must close after it opens.": "Zapisy muszą się zamknąć po otwarciu.",
   "The minimum of players is a whole number, at most the sign-up limit.": "Minimum graczy to liczba całkowita, najwyżej limit zapisów.",
-  "{group} signs up for it on its own": "{group} zapisuje się na nią u siebie",
+  "Other groups: {groups}": "Inne grupy: {groups}",
   "Another group fills that squad in its own sign-up.": "Tę drużynę obsadza inna grupa we własnych zapisach.",
   "There is no such map in the Zeus maps list.": "Na liście map Zeusa nie ma takiej mapy.",
   "There are no Zeus maps yet: staff add them in the app (Operations → Played presets and groups).": "Nie ma jeszcze map Zeusa: obsługa dodaje je w aplikacji (Operacje → Grane presety i grupy).",
